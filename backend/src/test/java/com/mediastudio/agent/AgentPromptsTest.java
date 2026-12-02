@@ -75,15 +75,18 @@ class AgentPromptsTest {
     }
 
     @Test
-    void historyNicheHasSevenPartsRealFactsAndMax34() {
-        // 34 scenes at most: TikTok takes 35 photos per post and the cover slide is the 35th.
+    void historyNicheHasSevenPartsRealFactsAndNoCapForVideos() {
+        // A narrated video keeps the requested count; only a swipe-photo post is capped (TikTok: 35 photos with the cover).
         String h = AgentPrompts.storyboard("Bạch Đằng 938", 50, "Vietnamese", "", "9:16", List.of(), false, "history");
-        org.junit.jupiter.api.Assertions.assertTrue(h.contains("EXACTLY 34") && h.contains("HISTORICAL ACCURACY")
+        org.junit.jupiter.api.Assertions.assertEquals(50, com.mediastudio.project.Project.sceneCap(50, false));
+        org.junit.jupiter.api.Assertions.assertEquals(34, com.mediastudio.project.Project.sceneCap(50, true));
+        org.junit.jupiter.api.Assertions.assertEquals(12, com.mediastudio.project.Project.sceneCap(12, true));
+        org.junit.jupiter.api.Assertions.assertTrue(h.contains("EXACTLY 50") && h.contains("HISTORICAL ACCURACY")
                 && h.contains("PART 7") && h.contains("giả sử") && h.contains("the heart of the video"));
         String a = AgentPrompts.storyboard("Bạch Đằng 938", 5, "Vietnamese", "", "9:16", List.of(), true, "history");
         org.junit.jupiter.api.Assertions.assertTrue(a.contains("HISTORICAL ACCURACY") && !a.contains("PART 1"));
         // every niche: digits + capitalised names, placeholders filled, "%" survives formatting
-        for (String niche : List.of("story", "facts", "history")) {
+        for (String niche : List.of("story", "history")) {
             String s = AgentPrompts.storyboard("Bạch Đằng 938", 7, "Vietnamese", "", "9:16", List.of(), false, niche);
             org.junit.jupiter.api.Assertions.assertTrue(s.contains("WRITING RULES") && s.contains("\"40%\"")
                     && s.contains("Bạch Đằng 938") && !s.contains("%s") && !s.contains("%d"), niche);
@@ -103,23 +106,8 @@ class AgentPromptsTest {
     }
 
     @Test
-    void factsNicheHasHookAccuracyAndNoCharacters() {
-        String f = AgentPrompts.storyboard("vũ trụ", 6, "Vietnamese", "", "9:16", List.of(c("Bé Na")), false, "facts");
-        org.junit.jupiter.api.Assertions.assertTrue(f.contains("HOOK") && f.contains("ACCURACY") && f.contains("99% mọi người"));
-        org.junit.jupiter.api.Assertions.assertFalse(f.contains("Bé Na"));
-        // appending keeps the accuracy rules but drops hook / closing
-        String a = AgentPrompts.storyboard("vũ trụ", 3, "Vietnamese", "", "9:16", List.of(), true, "facts");
-        org.junit.jupiter.api.Assertions.assertTrue(a.contains("ACCURACY") && !a.contains("HOOK"));
-        // story stays the default
+    void storyIsTheDefaultPrompt() {
         org.junit.jupiter.api.Assertions.assertTrue(AgentPrompts.storyboard("t", 6, "Vietnamese", "", "9:16", List.of(), false).contains("moral"));
-
-        Project p = new Project();
-        p.niche = "facts";
-        p.styleBible = "cinematic space art";
-        Scene s = new Scene();
-        s.imagePrompt = "Subject: Venus.";
-        String img = AgentPrompts.textOnlyImagePrompt(p, s);
-        org.junit.jupiter.api.Assertions.assertTrue(img.startsWith("VISUAL STYLE") && !img.contains("Draw every character"));
     }
 
     @Test

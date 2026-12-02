@@ -28,7 +28,7 @@ const STATE = {
   DRAFTED: { label: 'Đã lưu nháp', cls: 'ok' },
   FAILED: { label: 'Lỗi', cls: 'bad' },
 }
-const NICHE = { history: 'Lịch sử', story: 'Truyện', facts: 'Bạn có biết' }
+const NICHE = { history: 'Lịch sử', story: 'Truyện' }
 const FILTERS = [
   { id: 'all', label: 'Tất cả' },
   { id: 'queue', label: 'Đang chờ' },

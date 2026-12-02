@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api'
 import { ask } from '../confirm'
 import JobLog from '../components/JobLog.vue'
+import VoicePicker from '../components/VoicePicker.vue'
 
 const flow = ref(null)
 const checkJob = ref(null)
@@ -66,7 +67,29 @@ async function copy(text) {
 
 onBeforeUnmount(() => clearInterval(ttTimer))
 
+const vieneuJob = ref(null)
+async function startVieneu() {
+  error.value = ''
+  try {
+    await save()
+    vieneuJob.value = (await api.post('/api/voice/vieneu/start')).id
+  } catch (e) {
+    error.value = e.message
+  }
+}
+
 const s = ref(null)
+const profiles = ref([])
+const profileError = ref('')
+async function loadProfiles() {
+  try {
+    profiles.value = await api.voiceProfiles()
+    profileError.value = ''
+  } catch (e) {
+    profiles.value = []
+    profileError.value = e.message
+  }
+}
 const checks = ref([])
 const msg = ref('')
 const error = ref('')
@@ -74,6 +97,7 @@ const checking = ref(false)
 
 async function load() {
   s.value = await api.settings()
+  loadProfiles()
   runCheck()
 }
 
@@ -131,6 +155,7 @@ async function save() {
     s.value = await api.saveSettings(s.value)
     msg.value = 'Đã lưu cài đặt'
     setTimeout(() => (msg.value = ''), 2000)
+    loadProfiles()
   } catch (e) {
     error.value = e.message
   }
@@ -301,6 +326,56 @@ onMounted(() => {
       </div>
       <div v-if="ttWaiting" class="muted small" style="margin-top:6px">
         Trình duyệt đã mở trang TikTok. Đăng nhập và bấm Đồng ý, trang này sẽ tự cập nhật.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Giọng đọc (VieNeu-TTS)</h2>
+      <div class="field speed">
+        <label>
+          Tốc độ đọc: <strong>×{{ Number(s.voiceSpeed || 1).toFixed(2) }}</strong>
+          <span class="muted small">({{ (s.voiceSpeed || 1) < 0.97 ? 'chậm hơn' : (s.voiceSpeed || 1) > 1.03 ? 'nhanh hơn' : 'bình thường' }})</span>
+        </label>
+        <div class="row">
+          <span class="muted small">0.5</span>
+          <input v-model.number="s.voiceSpeed" class="grow" type="range" min="0.5" max="1.5" step="0.05" @change="save" />
+          <span class="muted small">1.5</span>
+          <button class="small" :disabled="(s.voiceSpeed || 1) === 1" @click="s.voiceSpeed = 1; save()">Đặt lại</button>
+        </div>
+        <p class="muted small" style="margin:4px 0 0">
+          Mặc định cho các dự án chưa cài riêng; mỗi dự án đổi được giọng và tốc độ ở bước "Giọng & nhạc". Giữ nguyên cao độ giọng.
+        </p>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>python.exe của venv đã cài <code>vieneu</code></label>
+          <input v-model="s.vieneuPython" placeholder="D:\...\.venv-vieneu\Scripts\python.exe" />
+        </div>
+        <div class="field"><label>VieNeu server URL</label><input v-model="s.vieneuUrl" /></div>
+        <div class="field">
+          <label>Thiết bị</label>
+          <select v-model="s.vieneuDevice">
+            <option value="auto">Tự động (GPU nếu có)</option><option value="cpu">CPU</option><option value="cuda">CUDA</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <label class="row chk" style="margin:0"><input v-model="s.vieneuAutoStart" type="checkbox" /> Tự khởi động server khi cần</label>
+        <span class="grow" />
+        <button @click="startVieneu"><Icon name="play" /> Khởi động VieNeu</button>
+      </div>
+      <div v-if="vieneuJob" style="margin-top:10px"><JobLog :job-id="vieneuJob" @done="loadProfiles" /></div>
+      <div class="field" style="margin-top:14px">
+        <div class="row">
+          <label class="grow" style="margin:0">Giọng đọc mặc định (có cả giọng clone gửi qua Telegram): nghe thử và chọn</label>
+          <button class="small" @click="loadProfiles">↻ Tải lại danh sách</button>
+        </div>
+        <div v-if="profileError" class="muted small" style="margin:6px 0">
+          {{ profileError }}. Bấm "Khởi động VieNeu" ở trên rồi đợi khoảng 20 giây.
+        </div>
+        <VoicePicker v-else :model-value="s.vieneuVoice" :voices="profiles" :speed="s.voiceSpeed || 1"
+                     :default-option="{ id: '', name: 'Mặc định (Hải Đăng)', gender: 'male' }"
+                     @update:model-value="(v) => { s.vieneuVoice = v; save() }" />
       </div>
     </div>
 

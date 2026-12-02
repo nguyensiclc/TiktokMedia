@@ -48,21 +48,20 @@ public class AgentService {
 
     /** Topic → storyboard.json (narration + image prompt per scene) → replaces the project's scenes. */
     public Job storyboard(String projectId, String topic, int count, String language, String style, boolean append) {
-        return storyboard(projectId, topic, count, language, style, append, null);
+        return storyboard(projectId, topic, count, language, style, append, null, null);
     }
 
-    /** @param niche "story" / "facts" / "history" / "drama"; null = keep the project's niche. */
+    /**
+     * @param niche  "history" / "story"; null = keep the project's niche.
+     * @param slides true = TikTok swipe-photo post (at most 34 scenes), false = narrated video (no limit);
+     *               null = keep the project's choice.
+     */
     public Job storyboard(String projectId, String topic, int count, String language, String style, boolean append,
-                          String niche) {
+                          String niche, Boolean slides) {
         if (niche != null && Project.NICHES.contains(niche)) projects.mutate(projectId, pr -> pr.niche = niche);
-        String n = projects.get(projectId).niche;
-        int max = Project.maxScenes(n);
-        int shots = Math.max(1, Math.min(count, max));
-        // A drama topic is a whole pasted episode: name the job by its first line only.
-        String first = topic.strip().lines().findFirst().orElse("").strip();
-        String title = "drama".equals(n) ? "Chia shot: " + (first.length() > 60 ? first.substring(0, 60) + "…" : first)
-                : "Kịch bản: " + topic;
-        return jobs.start("storyboard", title, projectId, null,
+        if (slides != null) projects.mutate(projectId, pr -> pr.slides = slides);
+        int shots = Project.sceneCap(count, projects.get(projectId).slides);
+        return jobs.start("storyboard", "Kịch bản: " + topic, projectId, null,
                 ctx -> runStoryboard(projectId, topic, topic, shots, language, style, append, ctx));
     }
 
@@ -105,11 +104,11 @@ public class AgentService {
             boolean verbatim = "verbatim".equals(a.path("narrationMode").asText()) && !sourceText.isEmpty();
             String brief = a.path("brief").asText("").trim();
             String style = a.path("style").asText("").trim();
-            int count = Math.max(1, Math.min(a.path("scenes").asInt(6), AgentPrompts.MAX_SCENES));
-            // History videos always use the full 34-scene structure, unless the user listed / asked for scenes.
+            int count = Project.sceneCap(a.path("scenes").asInt(6), p.slides);
+            // History videos use the full 34-scene structure, unless the user listed / asked for scenes.
             if ("history".equals(p.niche)) {
                 boolean userCount = hasText && note.toLowerCase().contains("cảnh");
-                count = userCount ? Math.min(count, AgentPrompts.HISTORY_SCENES) : AgentPrompts.HISTORY_SCENES;
+                if (!userCount) count = Project.sceneCap(AgentPrompts.HISTORY_SCENES, p.slides);
             }
             ctx.log("  " + a.path("contentType").asText("?") + " · " + (verbatim ? "đọc nguyên văn" : "lời kể tự do")
                     + " · " + count + " cảnh · " + language);
@@ -179,8 +178,7 @@ public class AgentService {
                                String style, boolean append, String ai, String model, JobContext ctx) throws Exception {
         {
             Path dir = projects.dir(projectId);
-            // A drama series keeps its people from episode to episode (same faces, same portraits).
-            if (!append && !"drama".equals(projects.get(projectId).niche)) {
+            if (!append) {
                 // A new script brings its own main figures: drop the ones the last script made (and their portraits).
                 for (CharacterRef c : projects.get(projectId).characters) {
                     if (c.auto && c.file != null) Files.deleteIfExists(dir.resolve("assets").resolve(c.file));
@@ -205,7 +203,6 @@ public class AgentService {
             String bible = root.path("styleBible").asText("").trim();
             if (!arr.isArray() || arr.isEmpty()) throw new IOException("storyboard.json không hợp lệ");
             List<Scene> scenes = new ArrayList<>();
-            boolean drama = "drama".equals(p.niche);
             // Modern history only: real photos the storyboard found, downloaded below as image references.
             boolean modern = history && root.path("modern").asBoolean(false);
             Map<String, RefPhotoService.Want> photoWants = new LinkedHashMap<>();
@@ -216,15 +213,6 @@ public class AgentService {
                 if (modern) {
                     var w = new RefPhotoService.Want(n.path("photoUrl").asText(""), n.path("photoPage").asText(""));
                     if (!w.isEmpty()) photoWants.put(s.id, w);
-                }
-                if (drama) {
-                    String who = n.path("speaker").asText("").trim();
-                    s.speaker = who.isEmpty() ? null : who.equalsIgnoreCase(Scene.SCREEN_TEXT) ? Scene.SCREEN_TEXT : who;
-                    double sec = n.path("seconds").asDouble(0);
-                    // Silent shots and on-screen text have no voice: their length comes from here.
-                    if (sec > 0) s.duration = Math.max(1.0, Math.min(sec, 10.0));
-                    else if (s.isScreenText()) s.duration = Scene.scriptSeconds(s.narration, 3.0);
-                    else if (s.narration.isBlank()) s.duration = 2.5;
                 }
                 scenes.add(s);
             }
@@ -260,35 +248,7 @@ public class AgentService {
                     r.auto = true;
                     pr.characters.add(r);
                 }
-                // Drama cast: keep the voices already chosen (a series keeps its voices), add new speakers.
-                for (JsonNode c : root.path("cast")) {
-                    String name = c.path("name").asText("").trim();
-                    if (name.isEmpty() || name.equalsIgnoreCase(Scene.SCREEN_TEXT)) continue;
-                    Project.CastMember m = pr.castMember(name);
-                    if (m == null) {
-                        m = new Project.CastMember();
-                        m.name = name;
-                        pr.cast.add(m);
-                    }
-                    String g = c.path("gender").asText("").trim().toLowerCase();
-                    if (g.equals("male") || g.equals("female")) m.gender = g;
-                    String note = c.path("note").asText("").trim();
-                    if (!note.isEmpty()) m.note = note;
-                }
-                // A speaker the cast list forgot still gets a row, so a voice can be picked for it.
-                for (Scene s : scenes) {
-                    if (s.speaker == null || s.isScreenText() || pr.castMember(s.speaker) != null) continue;
-                    Project.CastMember m = new Project.CastMember();
-                    m.name = s.speaker;
-                    pr.cast.add(m);
-                }
             });
-            if (drama) {
-                long lines = scenes.stream().filter(s -> s.speaker != null && !s.isScreenText() && !s.narration.isBlank()).count();
-                long texts = scenes.stream().filter(Scene::isScreenText).count();
-                ctx.log("  " + lines + " câu thoại · " + texts + " chữ trên màn hình · "
-                        + (scenes.size() - lines - texts) + " shot không lời · " + projects.get(projectId).cast.size() + " vai có giọng");
-            }
             if (history) {
                 ctx.log(!modern ? "  Lịch sử xa xưa (chưa có ảnh chụp): bỏ qua bước tìm ảnh thật"
                         : photoWants.isEmpty() ? "  Lịch sử hiện đại: không tìm được ảnh thật chắc chắn, uy tín nào — mọi cảnh tạo từ mô tả"

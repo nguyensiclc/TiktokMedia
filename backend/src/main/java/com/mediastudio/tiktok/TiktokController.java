@@ -132,9 +132,7 @@ public class TiktokController {
                       {"title": "<title>", "caption": "<the 2-3 sentences>", "hashtags": ["#tag1", "#tag2"]}
                     Write only that file.
                     """.formatted(p.name, nz(p.topic), script, blank(tone) ? "friendly, engaging" : tone, nz(extra),
-                    "facts".equals(p.niche) ? "Niche: 'Did you know?' science / space facts. Hook with the most surprising fact as a question;"
-                            + " ask viewers which fact surprised them most; hashtags like #bancobiet #khoahoc #vutru #suthatthuvi when they fit.\n"
-                    : "history".equals(p.niche) ? "Niche: true Vietnamese / world history (wars). Only real, documented facts; never invent."
+                    "history".equals(p.niche) ? "Niche: true Vietnamese / world history (wars). Only real, documented facts; never invent."
                             + " Hook with the most dramatic true fact; invite viewers to follow the history series; hashtags like"
                             + " #lichsu #lichsuvietnam #suviet #hocsu when they fit.\n" : "");
             // Always Claude: agy (Gemini) often finished without writing the file here.

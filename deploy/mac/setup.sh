@@ -49,7 +49,7 @@ if [[ $WITH_TTS == 1 ]]; then
     "$BREW_PREFIX/opt/python@3.12/bin/python3.12" -m venv "$VENV"
   fi
   "$VENV/bin/pip" install --upgrade pip
-  "$VENV/bin/pip" install vieneu || echo "⚠ Cài vieneu lỗi — xem lại sau, app vẫn chạy (chọn chế độ Script hoặc Voicebox)."
+  "$VENV/bin/pip" install vieneu || echo "⚠ Cài vieneu lỗi — xem lại sau, app vẫn chạy (chọn chế độ Script)."
 fi
 
 # ---------------------------------------------------------------- Settings

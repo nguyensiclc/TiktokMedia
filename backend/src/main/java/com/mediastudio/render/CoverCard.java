@@ -15,7 +15,7 @@ import java.util.Map;
 
 /**
  * The cover slide: the picture full-bleed, a dark fade at the top, and over it a small spaced-out label
- * ("TRUYỆN CỔ TÍCH"), the title in big bold gold (or ice-blue for facts) letters, a small ornament, the teaser line
+ * ("TRUYỆN CỔ TÍCH"), the title in big bold gold letters, a small ornament, the teaser line
  * and a "swipe" hint. Everything sits in the upper half: TikTok's caption covers the bottom of the screen.
  */
 final class CoverCard {
@@ -23,7 +23,7 @@ final class CoverCard {
 
     static final String[] TITLE_FONTS = {"Segoe UI Black", "Arial Black", "Segoe UI", "Arial", "SansSerif"};
 
-    static BufferedImage render(BufferedImage src, String title, String teaser, String kicker, boolean facts, int w, int h) {
+    static BufferedImage render(BufferedImage src, String title, String teaser, String kicker, int w, int h) {
         System.setProperty("java.awt.headless", "true");
         title = nfc(title).toUpperCase(new Locale("vi"));
         teaser = nfc(teaser);
@@ -61,9 +61,9 @@ final class CoverCard {
                 new Color[]{new Color(0, 0, 0, 0), new Color(0, 0, 0, 110)}));
         g.fillRect(0, 0, w, h);
 
-        Color accentTop = facts ? new Color(0xE8, 0xFB, 0xFF) : new Color(0xFF, 0xF1, 0xB8);
-        Color accentBottom = facts ? new Color(0x5C, 0xD2, 0xFF) : new Color(0xF2, 0xA9, 0x2E);
-        Color accent = facts ? new Color(0x7F, 0xDB, 0xFF) : new Color(0xF7, 0xC5, 0x4A);
+        Color accentTop = new Color(0xFF, 0xF1, 0xB8);
+        Color accentBottom = new Color(0xF2, 0xA9, 0x2E);
+        Color accent = new Color(0xF7, 0xC5, 0x4A);
 
         // Phone: everything inside PhoneSafeArea (below TikTok's search bar, above the caption, clear of the buttons);
         // the block is centred in that band. Other ratios: from the top, as before.

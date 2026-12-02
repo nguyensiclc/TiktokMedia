@@ -10,15 +10,10 @@ const props = defineProps({
   version: String,
   busy: Boolean,
   isRef: Boolean,
-  /** Drama: cast names a line can be given to; null = not a drama (no speaker field). */
-  cast: Array
+  scriptMode: Boolean
 })
-const screenText = computed(() => (props.scene.speaker || '').trim().toUpperCase() === 'TEXT')
-function setSpeaker(v) {
-  props.scene.speaker = v || null
-  emit('change')
-}
-const emit = defineEmits(['change', 'remove', 'move', 'flow', 'canva', 'upload', 'clear', 'ref'])
+const emit = defineEmits(['change', 'remove', 'move', 'flow', 'canva', 'voice', 'upload', 'clear', 'ref'])
+const audioUrl = computed(() => props.scene.audioFile && fileUrl(props.projectId, 'assets', props.scene.audioFile, props.version))
 
 const mediaUrl = computed(() => props.scene.mediaFile && fileUrl(props.projectId, 'assets', props.scene.mediaFile, props.version))
 /** Modern history: the real photo found on the web for this scene, attached as a reference when generating. */
@@ -62,17 +57,8 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
         <button class="small danger icon-only" title="Xoá cảnh" aria-label="Xoá cảnh" @click="emit('remove')"><Icon name="x" /></button>
       </div>
 
-      <div v-if="cast" class="field row speaker">
-        <label :for="`spk-${scene.id}`" style="margin:0">Người nói</label>
-        <select :id="`spk-${scene.id}`" :value="scene.speaker || ''" @change="setSpeaker($event.target.value)">
-          <option value="">— Không lời / người dẫn —</option>
-          <option value="TEXT">Chữ trên màn hình (không đọc)</option>
-          <option v-for="n in cast" :key="n" :value="n">{{ n }}</option>
-          <option v-if="scene.speaker && !screenText && !cast.includes(scene.speaker)" :value="scene.speaker">{{ scene.speaker }}</option>
-        </select>
-      </div>
       <div class="field">
-        <label>Lời script (hiện trên hình cho người đọc)</label>
+        <label>{{ scriptMode ? 'Lời script (hiện trên hình cho người đọc)' : 'Lời đọc (giọng đọc)' }}</label>
         <textarea v-model="scene.narration" rows="2" @input="emit('change')" />
       </div>
       <div class="field">
@@ -96,9 +82,21 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
         <button v-if="scene.canvaMediaId && !isRef" class="small" @click="emit('ref')"><Icon name="star" /> Làm tham chiếu</button>
       </div>
 
-      <div class="row actions">
+      <div v-if="scriptMode" class="row actions">
         <span class="muted">⏱ {{ words }} từ → {{ shown.toFixed(1) }}s (3 từ mỗi giây, tối thiểu 2s)</span>
         <span v-if="!isLast && words" class="muted">· chữ kết thúc bằng "..."</span>
+      </div>
+      <div v-else class="row actions">
+        <button class="small" :disabled="busy || !scene.narration" @click="emit('voice')"><Icon name="mic" /> {{ scene.audioFile ? 'Tạo lại giọng' : 'Tạo giọng' }}</button>
+        <button class="small" @click="pick('audio', 'audio/*')">⬆ Audio</button>
+        <audio v-if="audioUrl" :src="audioUrl" controls class="grow" />
+        <span v-if="scene.audioDuration" class="muted">{{ scene.audioDuration.toFixed(1) }}s</span>
+        <button v-if="scene.audioFile" class="small" @click="emit('clear', 'audio')">Bỏ audio</button>
+        <template v-if="!scene.audioFile">
+          <span class="muted">Thời lượng</span>
+          <input v-model.number="scene.duration" type="number" min="1" step="0.5" class="dur" @input="emit('change')" />
+          <span class="muted">s</span>
+        </template>
       </div>
     </div>
   </div>
@@ -121,10 +119,8 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
 .actions { margin-top: 6px; }
 audio { height: 30px; min-width: 160px; }
 .dur { width: 70px; }
-.speaker { gap: 8px; align-items: center; }
 .photo-ref { gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; }
 .photo-ref img { width: 64px; height: 40px; object-fit: cover; border-radius: 4px; display: block; }
-.speaker select { width: auto; min-width: 180px; }
 @media (max-width: 820px) {
   .scene { flex-direction: column; gap: 10px; }
   .media { width: 100%; aspect-ratio: auto; height: 46vh; max-height: 420px; }

@@ -13,28 +13,27 @@ public class Project {
     public boolean kenBurns = true;
     public String topic = "";
     /**
-     * Content niche: "story" (tales, fables: characters + moral), "facts" ("Bạn có biết?" science / space facts) or
-     * "history" (wars, resistance, civil wars: fixed cause → forces → events → result → meaning structure, real facts only)
-     * or "drama" (a pasted screenplay episode cut into shots, each line spoken in its own character's voice).
+     * Content niche: "history" (wars, resistance, civil wars: fixed cause → forces → events → result → meaning
+     * structure, real facts only) or "story" (tales, fables: characters + moral).
      */
-    public static final java.util.Set<String> NICHES = java.util.Set.of("story", "facts", "history", "drama");
+    public static final java.util.Set<String> NICHES = java.util.Set.of("history", "story");
 
-    /** Shots per drama episode: a 2–3 minute episode runs about 35–50 shots of 2–4 s. */
-    public static final int MAX_DRAMA_SHOTS = 80;
-
-    /** Most scenes the script step may write for this niche. */
-    public static int maxScenes(String niche) {
-        return "drama".equals(niche) ? MAX_DRAMA_SHOTS : MAX_SCENES;
-    }
-
-    /** Story scenes per post: TikTok allows 35 photos and the cover slide takes one. */
+    /** Scenes of a swipe-photo post: TikTok allows 35 photos and the cover slide takes one. */
     public static final int MAX_SCENES = 34;
+
+    /**
+     * Scene count the script step may write: capped at {@link #MAX_SCENES} only for a TikTok swipe-photo post;
+     * a narrated video has no limit.
+     */
+    public static int sceneCap(int n, boolean slides) {
+        return Math.max(1, slides ? Math.min(n, MAX_SCENES) : n);
+    }
 
     /** Art style for cute chibi characters (the "chibi" option of the script step). */
     public static final String CHIBI_STYLE = "cute chibi 3D cartoon style, super-deformed characters about 2-3 heads tall, "
             + "big round head, large sparkling expressive eyes, small rounded body, soft pastel-rich colours, "
             + "smooth clean shading, lighting and palette following each scene mood, toy-like charm, detailed but simple backgrounds";
-    public String niche = "story";
+    public String niche = "history";
     /** Size of exported swipe photos: "video" (same as the video), "3:4" or "1:1". */
     public String slideRatio = "3:4";
     public Instant createdAt = Instant.now();
@@ -54,40 +53,18 @@ public class Project {
      */
     public String styleBible = "";
 
-    /** Narration voice for this project (VieNeu voice name / Voicebox profile id); null = Settings default. */
+    /** Narration voice for this project (VieNeu voice name); null = Settings default. */
     public String voice;
     /** Reading tempo for this project (0.5–2.0); null = Settings default. */
     public Double voiceSpeed;
 
-    /** Drama series written in the app (ideas → outline → episode screenplays); null = the user pastes their own. */
-    public DramaSeries drama;
-
-    /** Drama: everyone who speaks, each with their own voice. Lines of a speaker not listed use the project voice. */
-    public List<CastMember> cast = new ArrayList<>();
-
-    public static class CastMember {
-        /** As written in the shots' speaker field, e.g. "Khải". */
-        public String name = "";
-        /** "male" / "female" / "" — used to pick a fitting voice automatically. */
-        public String gender = "";
-        /** Age and manner of speaking, e.g. "42, deep, slow, cold". */
-        public String note = "";
-        /** VieNeu voice id / Voicebox profile id; null = picked automatically on the first voice run. */
-        public String voice;
-    }
-
-    public CastMember castMember(String speaker) {
-        if (speaker == null || speaker.isBlank()) return null;
-        String k = speaker.trim();
-        return cast.stream().filter(c -> c.name != null && c.name.trim().equalsIgnoreCase(k)).findFirst().orElse(null);
-    }
-
     /**
      * true = "script" mode: no audio is made or used; each scene's narration is drawn on the picture
      * (in its calmest area, colours taken from the image) for a person to read aloud.
-     * Always true now: voice-over was removed from the app (old projects are switched when loaded).
+     * false = voice-over: each scene's narration is read by VieNeu-TTS (preset or cloned voice) and the video
+     * gets an .srt. New projects start with voice-over; swipe-photo posts (posts list) use script mode.
      */
-    public boolean scriptMode = true;
+    public boolean scriptMode = false;
     /** Background music (no vocals) file inside assets/, looped under the whole video; null = none. */
     public String musicFile;
     /** Music level 0.0–1.0 relative to the voice. */
@@ -147,6 +124,11 @@ public class Project {
     public boolean queueAiLabel = true;
     /** Scene count for the script step (null = niche default). */
     public Integer queueScenes;
+    /**
+     * true = made to be posted on TikTok as swipe photos, so at most {@link #MAX_SCENES} scenes (35 photos with
+     * the cover). false = a narrated video: no scene limit.
+     */
+    public boolean slides;
     /** Posts list: write the script with cute chibi characters. */
     public boolean queueChibi;
     /** true = when ready, save the post as a TikTok Studio draft right away (no posting time, nothing published). */

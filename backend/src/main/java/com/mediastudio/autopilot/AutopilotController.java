@@ -36,7 +36,7 @@ public class AutopilotController {
                 .map(String::trim).filter(t -> !t.isEmpty()).toList();
         if (topics.isEmpty()) throw new IllegalArgumentException("Hãy nhập ít nhất một chủ đề");
         String niche = String.valueOf(body.getOrDefault("niche", "history"));
-        if (!Project.NICHES.contains(niche)) niche = "story";
+        if (!Project.NICHES.contains(niche)) niche = "history";
         Integer scenes = body.get("scenes") == null ? null : Integer.parseInt(String.valueOf(body.get("scenes")));
         if (scenes != null) scenes = Math.max(1, Math.min(scenes, Project.MAX_SCENES));
         String privacy = String.valueOf(body.getOrDefault("privacy", "SELF_ONLY"));
@@ -59,6 +59,8 @@ public class AutopilotController {
                 pr.topic = topic;
                 pr.niche = n;
                 pr.slideRatio = "3:4";
+                pr.slides = true; // the posts list publishes swipe photos: 34 scenes at most
+                pr.scriptMode = true; // words on the pictures, no voice
                 pr.queueScenes = sc;
                 pr.queueChibi = chibi;
                 pr.queueDraft = draft;

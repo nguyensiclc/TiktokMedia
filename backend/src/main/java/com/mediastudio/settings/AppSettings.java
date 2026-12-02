@@ -40,9 +40,6 @@ public class AppSettings {
     public String agyPath = "agy";
     public String agyModel = "gemini-3.8-flash-high";
 
-    // --- Voice provider: "vieneu" (VieNeu-TTS, Vietnamese) or "voicebox" ---
-    public String voiceProvider = "vieneu";
-
     // --- VieNeu-TTS 3.x (OpenAI-compatible server: python -m apps.openai_speech) ---
     public String vieneuUrl = "http://127.0.0.1:8100";
     /** python.exe of the venv where `vieneu` is installed; used to auto-start the server. */
@@ -53,17 +50,8 @@ public class AppSettings {
     /** auto, cpu, cuda */
     public String vieneuDevice = "auto";
 
-    /** Narration tempo for every provider (0.5–2.0, 1 = unchanged); applied with ffmpeg atempo, pitch kept. */
+    /** Narration tempo (0.5–2.0, 1 = unchanged); applied with ffmpeg atempo, pitch kept. */
     public double voiceSpeed = 1.0;
-
-    // --- Voicebox (jamiepine/voicebox) ---
-    public String voiceboxUrl = "http://127.0.0.1:17493";
-    public String voiceProfileId = "";
-    /** Voicebox languages: en, zh, ja, ko, de, fr, ru, pt, es, it, ... (no "vi" yet). */
-    public String voiceLanguage = "en";
-    /** Qwen model size: 1.7B, 0.6B (empty = Voicebox default). First use downloads the model. */
-    public String voiceModelSize = "";
-    public boolean enableVoiceboxMcp = true;
 
     // --- Canva (remote MCP, OAuth via Claude CLI /mcp) ---
     public boolean enableCanva = true;

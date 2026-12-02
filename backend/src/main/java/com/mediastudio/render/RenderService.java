@@ -132,10 +132,9 @@ public class RenderService {
         Path src = tmp.resolve("cover-src.png");
         ffmpeg.run(List.of("-i", coverMedia.toString(), "-frames:v", "1", "-vf", "scale=" + w + ":" + h
                 + ":force_original_aspect_ratio=increase,crop=" + w + ":" + h + ",setsar=1", "-update", "1", "-y", src.toString()), tmp, ctx);
-        boolean facts = "facts".equals(p.niche);
         String style = CoverStyles.pick(p.coverStyle, p.id, p.coverTitle, p.coverTeaser);
         BufferedImage cover = CoverStyles.render(style, ImageIO.read(src.toFile()), p.coverTitle, p.coverTeaser,
-                facts ? "BẠN CÓ BIẾT?" : "history".equals(p.niche) ? "CHUYỆN LỊCH SỬ" : "TRUYỆN CỔ TÍCH", facts, w, h);
+                "history".equals(p.niche) ? "CHUYỆN LỊCH SỬ" : "TRUYỆN CỔ TÍCH", w, h);
         writeJpg(cover, dest);
         ctx.log("▶ Trang bìa (kiểu " + style + "): " + p.coverTitle + " — " + p.coverTeaser);
         return true;
@@ -251,7 +250,6 @@ public class RenderService {
         }
         Path out = dir.resolve("cover.json");
         Files.deleteIfExists(out);
-        boolean facts = "facts".equals(p.niche);
         String keepTitle = blank(p.coverTitle) ? "" : p.coverTitle.trim();
         String prompt = """
                 Write the cover page text for a TikTok swipe-through photo post (%s).
@@ -270,12 +268,10 @@ public class RenderService {
                 Use only the text above: do not search, do not run commands.
                 Write ./cover.json (overwrite) exactly as: {"title": "...", "teaser": "...", "scene": 1}
                 Write only that file.
-                """.formatted(facts ? "a 'Did you know?' science / space facts video"
-                        : "history".equals(p.niche) ? "a true history video about a war (only real facts)" : "a folk tale / story",
+                """.formatted("history".equals(p.niche) ? "a true history video about a war (only real facts)" : "a folk tale / story",
                 p.name, p.topic == null ? "" : p.topic, script,
                 keepTitle.isEmpty() ? "" : "The title is fixed, keep it exactly: " + keepTitle,
-                facts ? "For facts, a punchy title like '5 sự thật về Mặt Trời'."
-                        : "history".equals(p.niche) ? "For history, the name people know, e.g. 'Trận Bạch Đằng 938'. The teaser must stay historically true." : "");
+                "history".equals(p.niche) ? "For history, the name people know, e.g. 'Trận Bạch Đằng 938'. The teaser must stay historically true." : "");
         ctx.log("▶ Claude viết tên truyện + câu gợi tò mò cho trang bìa…");
         claude.runWriting(prompt, "You write short, catchy social media cover text. Never ask questions.", dir,
                 List.of("Write"), false, "claude", null, ctx);
@@ -356,8 +352,7 @@ public class RenderService {
         for (int i = 0; i < p.scenes.size(); i++) {
             if (ctx.cancelled()) return;
             Scene s = p.scenes.get(i);
-            // On-screen text (drama) is never voiced, even if an old take is still attached.
-            Path audio = p.scriptMode || s.audioFile == null || s.isScreenText() ? null : assets.resolve(s.audioFile);
+            Path audio = p.scriptMode || s.audioFile == null ? null : assets.resolve(s.audioFile);
             if (audio != null && !Files.exists(audio)) audio = null;
             Path media = s.mediaFile == null ? null : assets.resolve(s.mediaFile);
             if (media != null && !Files.exists(media)) media = null;
