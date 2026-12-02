@@ -21,7 +21,10 @@ public class TelegramController {
         return bot.status();
     }
 
-    /** {projectId, folder: assets|output, name | names[], caption?} — sends project files to the Telegram chat(s). */
+    /**
+     * {projectId, folder: assets|output|voices, name | names[], caption?} — sends project files (or, with folder
+     * voices and no projectId, cloned-voice previews) to the Telegram chat(s).
+     */
     @PostMapping("/send")
     @SuppressWarnings("unchecked")
     public Map<String, Object> send(@RequestBody Map<String, Object> body) throws IOException {

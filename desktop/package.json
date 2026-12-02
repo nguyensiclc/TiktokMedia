@@ -2,7 +2,7 @@
   "name": "media-studio",
   "productName": "Media Studio",
   "version": "0.1.0",
-  "description": "Desktop video studio: Claude CLI + MCP (Google Flow, Canva, Voicebox) + FFmpeg",
+  "description": "Desktop video studio: Claude CLI + MCP (Google Flow, Canva) + VieNeu-TTS + FFmpeg",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

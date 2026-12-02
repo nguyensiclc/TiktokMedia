@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 
-/** Runs long tasks (Claude CLI, Voicebox, FFmpeg) in the background and streams logs over SSE. */
+/** Runs long tasks (Claude CLI, VieNeu-TTS, FFmpeg) in the background and streams logs over SSE. */
 @Service
 public class JobService {
     public interface Work {

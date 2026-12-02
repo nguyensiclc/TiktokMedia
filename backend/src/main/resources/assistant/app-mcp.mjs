@@ -52,17 +52,18 @@ const TOOLS = [
   {
     name: 'send_file',
     description: 'Gửi file của dự án (video, hình, bộ ảnh lướt, zip) cho người dùng qua Telegram. ' +
-      'Nhiều hình/video (names) được gửi thành album, mỗi album tối đa 10. Giới hạn 50 MB mỗi file.',
+      'Nhiều hình/video (names) được gửi thành album, mỗi album tối đa 10. Giới hạn 50 MB mỗi file. ' +
+      'folder "voices" (không cần projectId): file nghe thử của giọng clone (preview trong GET /api/voices/custom).',
     inputSchema: {
       type: 'object',
       properties: {
-        projectId: { type: 'string' },
-        folder: { type: 'string', enum: ['assets', 'output'] },
+        projectId: { type: 'string', description: 'Bỏ trống khi folder là voices' },
+        folder: { type: 'string', enum: ['assets', 'output', 'voices'] },
         name: { type: 'string', description: 'Một file, vd project.lastRender' },
         names: { type: 'array', items: { type: 'string' }, description: 'Nhiều file, vd project.slideFiles' },
         caption: { type: 'string' },
       },
-      required: ['projectId', 'folder'],
+      required: ['folder'],
     },
   },
 ]

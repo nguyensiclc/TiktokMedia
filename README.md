@@ -1,11 +1,11 @@
 # Media Studio
 
-Ứng dụng desktop tạo video: **Claude CLI** viết kịch bản và điều khiển các MCP để lấy hình từ **Google Flow** / **Canva**, **Voicebox** đọc lời thoại, **FFmpeg** ghép thành video MP4 + phụ đề SRT.
+Ứng dụng desktop tạo video: **Claude CLI** viết kịch bản và điều khiển các MCP để lấy hình từ **Google Flow** / **Canva**, **VieNeu-TTS** đọc lời thoại, **FFmpeg** ghép thành video MP4 + phụ đề SRT.
 
 ```
 desktop/   Electron: tự chạy backend.jar ở cổng trống rồi mở UI
 frontend/  Vue 3 + Vite (build vào backend/src/main/resources/static)
-backend/   Spring Boot 3 / Java 21: dự án, job nền, Claude CLI, Voicebox, FFmpeg
+backend/   Spring Boot 3 / Java 21: dự án, job nền, Claude CLI, VieNeu-TTS, FFmpeg
 deploy/mac Script cài & chạy trên MacBook làm máy chủ
 ```
 
@@ -29,9 +29,8 @@ deploy/mac Script cài & chạy trên MacBook làm máy chủ
 
    **Giữ nhân vật đồng bộ:** khi tạo kịch bản, Claude viết một **bộ quy tắc hình ảnh** (mô tả cố định từng nhân vật và phong cách chung). Bộ quy tắc này được chèn vào mọi prompt hình (Canva và Flow). Ảnh Canva đầu tiên trở thành **⭐ ảnh tham chiếu** và được gửi kèm (`imageReferences`) khi tạo các cảnh sau. Prompt từng cảnh ghi rõ nhân vật nào có mặt và nhân vật nào vắng mặt.
    - ⬆ Hoặc tự tải file lên.
-3. **Giọng đọc** (chọn trong Cài đặt):
-   - **VieNeu-TTS 3.8.x** (mặc định, tiếng Việt): backend tự chạy `python -m apps.openai_speech` từ venv đã cài `vieneu` (cổng 8100), rồi gọi `POST /v1/audio/speech` (PCM 48 kHz, đóng gói lại thành WAV). Có 25 giọng sẵn, mặc định là "Hải Đăng". Log của server nằm ở `~/MediaStudio/vieneu-server.log`.
-   - **Voicebox**: `POST /generate` → `/generate/{id}/status` → `/audio/{id}`.
+3. **Giọng đọc**:
+   - **VieNeu-TTS 3.8.x** (tiếng Việt): backend tự chạy `python -m apps.openai_speech` từ venv đã cài `vieneu` (cổng 8100), rồi gọi `POST /v1/audio/speech` (PCM 48 kHz, đóng gói lại thành WAV). Có 25 giọng sẵn, mặc định là "Hải Đăng". Log của server nằm ở `~/MediaStudio/vieneu-server.log`.
    - **Tốc độ đọc** (×0.5–×1.5): đổi bằng FFmpeg `atempo` sau khi tạo audio, giữ nguyên cao độ giọng.
    - **Script cho người đọc** (khung "Lời & nhạc nền"): không tạo audio, lời hiện ngay trên hình. Mỗi cảnh, app tìm vùng ít chi tiết nhất của hình (ưu tiên mép trên/dưới), vẽ chữ không nền, màu lấy từ ảnh (tông sáng của màu chủ đạo trên vùng tối, tông đậm trên vùng sáng, viền ngược tông). Thời lượng cảnh = số từ / 3 giây (tối thiểu 2 giây). Chữ của mọi cảnh trừ cảnh cuối kết thúc bằng "..." để người đọc biết còn tiếp (áp dụng cả cho video script và bộ ảnh xuất ra).
    - **Nhạc nền** (tuỳ chọn, mọi chế độ): một file nhạc không lời phát suốt video, tự lặp, vào/ra mờ dần, âm lượng chỉnh được; ở chế độ giọng đọc nhạc tự nhỏ lại khi có giọng.
@@ -46,7 +45,7 @@ deploy/mac Script cài & chạy trên MacBook làm máy chủ
    - Token lưu ở `~/.mediastudio/tiktok.json`.
    - Bạn cần tự tạo app trên developers.tiktok.com. Khi app chưa được TikTok duyệt, video đăng thẳng chỉ ở chế độ "Chỉ mình tôi".
    **Công cụ AI:** viết kịch bản và viết mô tả TikTok chạy được bằng Claude CLI hoặc **Antigravity CLI (`agy`)**, chọn trong Cài đặt → Công cụ. Phân tích hình, và viết kịch bản cho dự án có ảnh nhân vật, luôn dùng Claude (agy mở được file ảnh nhưng không nhìn được nội dung). Canva/Flow luôn dùng Claude vì cần MCP.
-6. **Lệnh tự do**: gửi một prompt bất kỳ cho Claude, có sẵn mọi MCP đang bật (Playwright, Canva, Voicebox).
+6. **Lệnh tự do**: gửi một prompt bất kỳ cho Claude, có sẵn mọi MCP đang bật (Playwright, Canva).
 
 Mỗi tác vụ Claude chạy như sau:
 
@@ -62,7 +61,7 @@ claude -p --output-format stream-json --verbose --permission-mode acceptEdits \
 
 - Java 21, Maven, Node 18+ (để chạy `npx @playwright/mcp`), FFmpeg/FFprobe trong PATH
 - Claude Code CLI đã đăng nhập (`claude`)
-- Một venv Python ≥ 3.10 đã `pip install vieneu` (VieNeu-TTS), hoặc ứng dụng Voicebox đang chạy
+- Một venv Python ≥ 3.10 đã `pip install vieneu` (VieNeu-TTS)
 - Google Chrome (cho Google Flow)
 
 ## Chạy
@@ -105,7 +104,6 @@ cd desktop && npm install && npm start
 |---|---|
 | Google Flow | Bấm **"Mở Chrome để đăng nhập Google Flow"**. Chrome mở với profile `workspace/browser-profile`, đăng nhập Google rồi **đóng Chrome** (Playwright không dùng được profile khi nó đang mở). |
 | Canva | Bấm **"Mở Claude CLI để đăng nhập"**, gõ `/mcp`, chọn `canva`, chọn Authenticate. |
-| Voicebox | Không cần đăng nhập. Chọn voice profile mặc định trong Cài đặt. |
 
 ## Dữ liệu
 
@@ -116,4 +114,3 @@ cd desktop && npm install && npm start
 
 - **Google Flow không có API**, nên phần này dựa vào việc Claude điều khiển trình duyệt. Nếu Google đổi giao diện thì có thể hỏng. Khi đó chỉnh prompt trong `backend/.../agent/AgentPrompts.java`.
 - URL Canva MCP mặc định là `https://mcp.canva.com/mcp`. URL này chưa được kiểm chứng, đổi trong Cài đặt nếu Canva công bố địa chỉ khác.
-- Voicebox chưa hỗ trợ tiếng Việt (`vi`), nên với tiếng Việt hãy dùng VieNeu-TTS. Các profile dạng *preset* cần engine `qwen_custom_voice`, và Voicebox sẽ tự tải model này ở lần dùng đầu.

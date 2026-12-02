@@ -28,7 +28,9 @@ import java.util.function.Consumer;
 
 /**
  * VieNeu-TTS 3.x through its OpenAI-compatible server (apps/openai_speech.py):
- * POST /v1/audio/speech, GET /v1/voices, GET /health.
+ * POST /v1/audio/speech, GET/POST /v1/voices, GET /health.
+ * Cloned voices live only in the server process: the ones saved by {@link VoiceLibrary} are enrolled again
+ * whenever the server is (re)started, see {@link #syncCustom}.
  * Starts the server from the configured venv when it isn't running.
  */
 @Service
@@ -41,6 +43,10 @@ public class VieneuClient {
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(3)).build();
     private volatile Process server;
+    /** Saved cloned voices (name, reference clip); set by VoiceLibrary. */
+    private volatile java.util.function.Supplier<java.util.List<Custom>> customs = java.util.List::of;
+
+    public record Custom(String name, Path clip, String description) { }
 
     public VieneuClient(SettingsService settings) {
         this.settings = settings;
@@ -75,6 +81,7 @@ public class VieneuClient {
     public synchronized void ensureRunning(Consumer<String> log) throws IOException, InterruptedException {
         if (reachable()) {
             if (!healthy(Duration.ofMinutes(10))) throw new IOException("VieNeu server đang chạy nhưng /health lỗi");
+            syncCustom(log);
             return;
         }
         AppSettings s = settings.get();
@@ -110,10 +117,79 @@ public class VieneuClient {
         log.accept("  đang nạp model (lần đầu có thể tải model từ HuggingFace)…");
         if (!healthy(Duration.ofMinutes(15))) throw new IOException("VieNeu không nạp được model, xem " + logFile);
         log.accept("  ✔ VieNeu sẵn sàng");
+        syncCustom(log);
+    }
+
+    void setCustoms(java.util.function.Supplier<java.util.List<Custom>> customs) {
+        this.customs = customs;
+    }
+
+    private java.util.Set<String> serverVoiceIds() throws IOException, InterruptedException {
+        HttpRequest req = HttpRequest.newBuilder(URI.create(base() + "/v1/voices"))
+                .timeout(Duration.ofMinutes(10)).GET().build();
+        HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (res.statusCode() >= 300) throw new IOException("VieNeu /v1/voices trả về " + res.statusCode());
+        java.util.Set<String> ids = new java.util.HashSet<>();
+        for (JsonNode v : mapper.readTree(res.body()).path("data")) ids.add(v.path("id").asText());
+        return ids;
+    }
+
+    /** Enrolls every saved cloned voice the running server does not know yet (it forgets them on restart). */
+    public synchronized void syncCustom(Consumer<String> log) {
+        java.util.List<Custom> all = customs.get();
+        if (all.isEmpty()) return;
+        try {
+            java.util.Set<String> have = serverVoiceIds();
+            for (Custom c : all) {
+                if (have.contains(c.name()) || !Files.exists(c.clip())) continue;
+                try {
+                    enroll(c.name(), c.clip(), c.description(), false);
+                    log.accept("  ✔ nạp giọng clone: " + c.name());
+                } catch (IOException e) {
+                    log.accept("  ⚠ không nạp được giọng clone " + c.name() + ": " + e.getMessage());
+                }
+            }
+        } catch (Exception e) {
+            log.accept("  ⚠ không kiểm tra được giọng clone: " + e.getMessage());
+        }
+    }
+
+    /**
+     * POST /v1/voices: enrolls a 3-8 s reference clip as voice {@code name} (in the server process only).
+     * @param denoise let VieNeu clean the clip (background music / noise)
+     */
+    public void enroll(String name, Path clip, String description, boolean denoise) throws IOException, InterruptedException {
+        String boundary = "vb" + java.util.UUID.randomUUID().toString().replace("-", "");
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        java.util.function.BiConsumer<String, String> field = (k, v) -> out.writeBytes(("--" + boundary
+                + "\r\nContent-Disposition: form-data; name=\"" + k + "\"\r\n\r\n" + v + "\r\n").getBytes(StandardCharsets.UTF_8));
+        field.accept("name", name);
+        field.accept("denoise", String.valueOf(denoise));
+        if (description != null && !description.isBlank()) field.accept("description", description);
+        out.writeBytes(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"clip.wav\""
+                + "\r\nContent-Type: audio/wav\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.writeBytes(Files.readAllBytes(clip));
+        out.writeBytes(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        HttpRequest req = HttpRequest.newBuilder(URI.create(base() + "/v1/voices"))
+                .timeout(Duration.ofMinutes(5))
+                .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()))
+                .build();
+        HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (res.statusCode() >= 300) {
+            String msg = res.body();
+            try {
+                msg = mapper.readTree(msg).path("error").path("message").asText(msg);
+            } catch (Exception ignored) {
+            }
+            if (res.statusCode() == 409) throw new IOException("\"" + name + "\" trùng tên một giọng có sẵn của VieNeu, hãy đặt tên khác");
+            throw new IOException("VieNeu không clone được giọng (" + res.statusCode() + "): " + msg);
+        }
     }
 
     /** Preset + enrolled voices, normalised to [{id, name, language, gender, description}]. */
     public JsonNode voices() throws IOException, InterruptedException {
+        syncCustom(line -> { });
         HttpRequest req = HttpRequest.newBuilder(URI.create(base() + "/v1/voices"))
                 .timeout(Duration.ofMinutes(10)).GET().build();
         HttpResponse<String> res = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));

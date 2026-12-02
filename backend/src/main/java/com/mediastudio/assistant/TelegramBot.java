@@ -6,6 +6,7 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.mediastudio.project.ProjectService;
 import com.mediastudio.settings.SettingsService;
+import com.mediastudio.voice.VoiceLibrary;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -32,10 +33,13 @@ import java.util.concurrent.ConcurrentHashMap;
 public class TelegramBot {
     private static final String API = "https://api.telegram.org/bot";
     private static final long MAX_PHOTO = 10L << 20, MAX_UPLOAD = 50L << 20;
+    /** Bots may download files up to 20 MB (Bot API getFile). */
+    private static final long MAX_DOWNLOAD = 20L << 20;
 
     private final SettingsService settings;
     private final AssistantService assistant;
     private final ProjectService projects;
+    private final VoiceLibrary voices;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build();
 
@@ -45,10 +49,11 @@ public class TelegramBot {
     private volatile String error;
     private volatile boolean running;
 
-    public TelegramBot(SettingsService settings, AssistantService assistant, ProjectService projects) {
+    public TelegramBot(SettingsService settings, AssistantService assistant, ProjectService projects, VoiceLibrary voices) {
         this.settings = settings;
         this.assistant = assistant;
         this.projects = projects;
+        this.voices = voices;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -159,6 +164,7 @@ public class TelegramBot {
                         • Làm video lịch sử về trận Bạch Đằng năm 938
                         • Còn bao nhiêu bài trong hàng đợi đăng?
                         • Gửi mình xem video vừa xuất
+                        • Gửi một tin nhắn thoại / audio / video có giọng nói kèm "clone giọng này tên là …"
 
                         Lệnh: /new cuộc trò chuyện mới · /stop dừng việc đang làm""");
                 return;
@@ -175,9 +181,32 @@ public class TelegramBot {
             }
             default -> { }
         }
-        if (msg.has("photo") || msg.has("document") || msg.has("voice")) {
+        // A recording (voice message, audio, video, or one sent as a file): saved to the inbox so the assistant can
+        // clone the voice in it.
+        JsonNode media = recording(msg);
+        if (media != null) {
+            if (assistant.busy()) {
+                send(chat, "⏳ Trợ lý đang làm việc khác. Đợi xong rồi gửi lại file, hoặc gửi /stop để dừng.");
+                return;
+            }
+            String saved;
+            try {
+                saved = download(media.path("file").path("file_id").asText(), media.path("file").path("file_size").asLong(0),
+                        media.path("kind").asText(), media.path("ext").asText());
+            } catch (IOException e) {
+                send(chat, "⚠ Không tải được file: " + e.getMessage());
+                return;
+            }
+            int dur = media.path("file").path("duration").asInt(0);
+            String note = "[Người dùng vừa gửi " + media.path("label").asText() + (dur > 0 ? " dài " + dur + " giây" : "")
+                    + ", đã lưu vào hộp thư với tên file \"" + saved + "\". Nếu họ muốn clone giọng trong đó, dùng "
+                    + "POST /api/voices/clone {file:\"" + saved + "\", name, start?, seconds?}.]";
+            reply(chat, text.isEmpty() ? note + "\n(Người dùng không kèm lời nhắn.)" : text + "\n\n" + note);
+            return;
+        }
+        if (msg.has("photo") || msg.has("document")) {
             if (text.isEmpty()) {
-                send(chat, "Hiện bot chỉ đọc được tin nhắn chữ. Gửi ảnh nguồn qua giao diện web nhé.");
+                send(chat, "Bot chỉ đọc được tin nhắn chữ và file có giọng nói (thoại, audio, video). Gửi ảnh nguồn qua giao diện web nhé.");
                 return;
             }
         }
@@ -235,19 +264,89 @@ public class TelegramBot {
         });
     }
 
+    /**
+     * The recording in a message, as {file: Telegram file object, kind, ext, label}; null when there is none.
+     * Covers voice messages, audio files, videos, round video notes and audio / video sent as documents.
+     */
+    private JsonNode recording(JsonNode msg) {
+        String[][] kinds = {
+                {"voice", "voice", "ogg", "một tin nhắn thoại"},
+                {"audio", "audio", "mp3", "một file audio"},
+                {"video", "video", "mp4", "một video"},
+                {"video_note", "video", "mp4", "một video tròn"},
+        };
+        for (String[] k : kinds) {
+            if (msg.has(k[0])) return obj(msg.path(k[0]), k[1], ext(msg.path(k[0]).path("file_name").asText(""), k[2]), k[3]);
+        }
+        JsonNode doc = msg.path("document");
+        String mime = doc.path("mime_type").asText("");
+        String fn = doc.path("file_name").asText("");
+        boolean audio = mime.startsWith("audio/") || fn.toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|wav|ogg|oga|opus|flac|aac)$");
+        boolean video = mime.startsWith("video/") || fn.toLowerCase(Locale.ROOT).matches(".*\\.(mp4|mov|m4v|mkv|webm)$");
+        if (msg.has("document") && (audio || video)) {
+            return obj(doc, audio ? "audio" : "video", ext(fn, audio ? "mp3" : "mp4"), audio ? "một file audio" : "một file video");
+        }
+        return null;
+    }
+
+    private JsonNode obj(JsonNode file, String kind, String ext, String label) {
+        ObjectNode o = mapper.createObjectNode();
+        o.set("file", file);
+        return o.put("kind", kind).put("ext", ext).put("label", label);
+    }
+
+    private static String ext(String fileName, String fallback) {
+        int i = fileName.lastIndexOf('.');
+        String e = i < 0 ? "" : fileName.substring(i + 1).toLowerCase(Locale.ROOT);
+        return e.matches("[a-z0-9]{1,5}") ? e : fallback;
+    }
+
+    /** Downloads a file the user sent into the inbox and returns its file name there. */
+    private String download(String fileId, long size, String kind, String ext) throws IOException {
+        if (size > MAX_DOWNLOAD) {
+            throw new IOException("file lớn hơn 20 MB (giới hạn tải về của bot Telegram). Hãy gửi đoạn ngắn hơn, chỉ cần 10–30 giây có giọng nói");
+        }
+        String token = token();
+        JsonNode f = call(token, "getFile", mapper.createObjectNode().put("file_id", fileId));
+        String path = f.path("file_path").asText("");
+        if (path.isEmpty()) throw new IOException("Telegram không trả về đường dẫn file");
+        Path dir = voices.inbox();
+        Files.createDirectories(dir);
+        String name = java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
+                + "-" + kind + "." + ext;
+        HttpRequest req = HttpRequest.newBuilder(URI.create("https://api.telegram.org/file/bot" + token + "/" + path))
+                .timeout(Duration.ofMinutes(5)).GET().build();
+        try {
+            HttpResponse<Path> res = http.send(req, HttpResponse.BodyHandlers.ofFile(dir.resolve(name)));
+            if (res.statusCode() >= 300) {
+                Files.deleteIfExists(dir.resolve(name));
+                throw new IOException("Telegram trả về " + res.statusCode() + " khi tải file");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("interrupted");
+        }
+        return name;
+    }
+
     // ------------------------------------------------------------------ sending
 
-    /** Sends project files to every chat that talked to the bot. Photos (≤10) go as one album. */
+    /**
+     * Sends project files (folder assets / output) or files of the cloned-voice library (folder voices, no project)
+     * to every chat that talked to the bot. Photos (≤10) go as one album.
+     */
     public Map<String, Object> sendFiles(String projectId, String folder, List<String> names, String caption) throws IOException {
         String token = token();
         if (token.isEmpty()) throw new IllegalStateException("Chưa cấu hình bot Telegram");
         if (chats.isEmpty()) throw new IllegalStateException("Chưa có ai nhắn cho bot Telegram");
-        if (!"assets".equals(folder) && !"output".equals(folder)) throw new IllegalArgumentException("folder: assets hoặc output");
+        if (!"assets".equals(folder) && !"output".equals(folder) && !"voices".equals(folder)) {
+            throw new IllegalArgumentException("folder: assets, output hoặc voices");
+        }
         if (names == null || names.isEmpty()) throw new IllegalArgumentException("Thiếu tên file");
         List<Path> files = new ArrayList<>();
         for (String n : names) {
             if (n.contains("/") || n.contains("\\") || n.contains("..")) throw new IllegalArgumentException("Tên file không hợp lệ: " + n);
-            Path f = projects.file(projectId, folder, n);
+            Path f = "voices".equals(folder) ? voices.voiceFile(n) : projects.file(projectId, folder, n);
             if (!Files.exists(f)) throw new IllegalArgumentException("Không có file " + n);
             if (Files.size(f) > MAX_UPLOAD) throw new IllegalArgumentException(n + " lớn hơn 50 MB (giới hạn của bot Telegram)");
             files.add(f);
@@ -296,7 +395,7 @@ public class TelegramBot {
     }
 
     private static boolean isAudio(Path f) {
-        return f.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|aac|ogg)$");
+        return f.getFileName().toString().toLowerCase(Locale.ROOT).matches(".*\\.(mp3|m4a|aac|ogg|wav)$");
     }
 
     private static boolean isVideo(Path f) {

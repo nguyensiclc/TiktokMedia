@@ -124,7 +124,8 @@ public class ProjectService {
     private Project read(Path f) {
         try {
             Project p = mapper.readValue(f.toFile(), Project.class);
-            p.scriptMode = true; // voice-over was removed: every project shows its script on the pictures
+            // The "facts" and "drama" niches were removed: their old projects open as stories.
+            if (!Project.NICHES.contains(p.niche)) p.niche = "story";
             return p;
         } catch (IOException e) {
             return null;

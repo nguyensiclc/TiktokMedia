@@ -8,8 +8,8 @@ import JobLog from '../components/JobLog.vue'
 import CharacterRefs from '../components/CharacterRefs.vue'
 import TiktokPublish from '../components/TiktokPublish.vue'
 import SourceImages from '../components/SourceImages.vue'
-import DramaWriter from '../components/DramaWriter.vue'
 import ProjectSound from '../components/ProjectSound.vue'
+import ProjectVoice from '../components/ProjectVoice.vue'
 import SlidesPanel from '../components/SlidesPanel.vue'
 
 const props = defineProps({ id: String })
@@ -21,31 +21,28 @@ const jobs = ref([])
 const activeJob = ref(null)
 const saving = ref(false)
 const customPrompt = ref('')
-const sb = ref({ topic: '', scenes: 6, language: 'Vietnamese', style: '', chibi: false, append: false, niche: 'story' })
+const sb = ref({ topic: '', scenes: 34, language: 'Vietnamese', style: '', chibi: false, append: false, niche: 'history', slides: false })
+// TikTok swipe-photo post: 35 photos at most, the cover takes one. Narrated videos have no limit.
+const MAX_SLIDE_SCENES = 34
 const NICHES = [
+  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Mặc định 34 cảnh; video có giọng kể có thể dài hơn.',
+    placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
   { id: 'story', label: 'Truyện · cổ tích', icon: 'file', hint: 'Có nhân vật xuyên suốt, cảnh mở đầu giới thiệu và cảnh cuối nêu bài học.',
     placeholder: 'VD: Sự tích cây vú sữa, giọng kể ấm áp' },
-  { id: 'facts', label: 'Bạn có biết? · khoa học, vũ trụ', icon: 'sparkles', hint: 'Cảnh 1 là câu mở đầu gây tò mò, mỗi cảnh giữa là một sự thật có thật (càng về sau càng bất ngờ), cảnh cuối hỏi người xem để kéo bình luận. Không cần nhân vật.',
-    placeholder: 'VD: 5 sự thật đáng sợ về hố đen, giọng kể hào hứng' },
-  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Tối đa 34 cảnh (cộng ảnh bìa là 35 ảnh, mức tối đa của TikTok).',
-    placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
-  { id: 'drama', label: 'Drama · phim ngắn', icon: 'film', hint: 'Dán nguyên văn kịch bản một tập. Claude chia thành shot (mỗi shot một hình, tối đa một câu thoại), giữ đúng từng câu thoại. Không có người dẫn. Nhân vật được giữ nguyên qua các tập.',
-    placeholder: 'CẢNH 1 – NỘI. PHÒNG HỌP LỚN TẦNG 18 – SÁNG\n(0:00) Cận mặt một tập hồ sơ bị ném mạnh xuống bàn…\nKHẢI: Ngân sách quý bốn bị gửi thẳng cho đối thủ…' },
 ]
-const DRAMA_SHOTS = 40
-const MAX_SHOTS = 80
 const HISTORY_TOPICS = ['Hai Bà Trưng khởi nghĩa', 'Ngô Quyền và trận Bạch Đằng 938', 'Lý Thường Kiệt đánh Tống', 'Kháng chiến chống Nguyên Mông lần 3', 'Khởi nghĩa Lam Sơn', 'Quang Trung đại phá quân Thanh', 'Nội chiến Trịnh – Nguyễn', 'Tây Sơn và Nguyễn Ánh']
-const FACT_TOPICS = ['5 sự thật khó tin về vũ trụ', 'Điều gì xảy ra nếu Mặt Trời biến mất?', 'Sự thật về hố đen', 'Những loài vật kỳ lạ dưới đáy đại dương', 'Cơ thể người có những bí mật gì?', 'Sao Kim: hành tinh địa ngục', 'Nếu Trái Đất ngừng quay', 'Những kỷ lục tự nhiên đáng kinh ngạc']
 const niche = computed(() => NICHES.find((n) => n.id === sb.value.niche) || NICHES[0])
-// a facts video = hook + 5 facts + closing question
 // history = the fixed 7-part, 34-scene structure. The niche is saved on the project so "Phân tích" follows it too.
 vueWatch(() => sb.value.niche, (n, old) => {
   if (!old) return
-  if (n === 'facts' && sb.value.scenes === 6) sb.value.scenes = 7
   if (n === 'history') sb.value.scenes = 34
-  else if (n === 'drama') sb.value.scenes = DRAMA_SHOTS
-  else if (sb.value.scenes > 34 || (old === 'history' && sb.value.scenes === 34) || old === 'drama') sb.value.scenes = n === 'facts' ? 7 : 6
+  else if (old === 'history' && sb.value.scenes === 34) sb.value.scenes = 6
   if (project.value && project.value.niche !== n) { project.value.niche = n; changed() }
+})
+vueWatch(() => sb.value.slides, (on, old) => {
+  if (old === undefined) return
+  if (on && sb.value.scenes > MAX_SLIDE_SCENES) sb.value.scenes = MAX_SLIDE_SCENES
+  if (project.value && project.value.slides !== on) { project.value.slides = on; changed() }
 })
 
 let saveTimer = null
@@ -58,9 +55,7 @@ const analyzing = computed(() => running.value.some((j) => j.type === 'analyze' 
 const emptyCount = computed(() => (project.value?.scenes || []).filter((s) => !s.mediaFile && (s.imagePrompt || '').trim()).length)
 const scenesAll = computed(() => project.value?.scenes || [])
 const missingCount = computed(() => scenesAll.value.filter((s) => !s.mediaFile).length)
-// On-screen text (drama messages, caption cards) is shown, never voiced.
-const isScreenText = (s) => (s.speaker || '').trim().toUpperCase() === 'TEXT'
-const castNames = computed(() => (project.value?.cast || []).map((c) => c.name))
+const voiceMissing = computed(() => scenesAll.value.filter((s) => (s.narration || '').trim() && !s.audioFile).length)
 const lastFlowFailed = computed(() => { const j = jobs.value.find((x) => /flow/i.test(x.title || '')); return !!j && j.status === 'FAILED' })
 
 // The workflow as five steps (script, pictures, music, export; no voice); each shows where the project stands so the next move is obvious.
@@ -72,7 +67,10 @@ const steps = computed(() => {
     { id: 'nguon', n: 1, label: 'Nguồn & nhân vật', note: (p.sources || []).length ? `${p.sources.length} ảnh nguồn` : 'Không bắt buộc', state: 'idle' },
     { id: 'kichban', n: 2, label: 'Kịch bản', note: n ? `${n} cảnh` : 'Chưa có cảnh', state: n ? 'ok' : 'todo' },
     { id: 'hinh', n: 3, label: 'Cảnh & hình ảnh', note: !n ? '—' : missingCount.value ? `Còn ${missingCount.value} cảnh trống` : 'Đủ hình', state: !n ? 'idle' : missingCount.value ? 'todo' : 'ok' },
-    { id: 'amthanh', n: 4, label: 'Nhạc nền', note: p.musicFile ? 'Có nhạc nền' : 'Không bắt buộc', state: p.musicFile ? 'ok' : 'idle' },
+    p.scriptMode
+      ? { id: 'amthanh', n: 4, label: 'Nhạc nền', note: p.musicFile ? 'Có nhạc nền' : 'Không bắt buộc', state: p.musicFile ? 'ok' : 'idle' }
+      : { id: 'amthanh', n: 4, label: 'Giọng & nhạc', note: !n ? '—' : voiceMissing.value ? `Thiếu giọng ${voiceMissing.value} cảnh` : 'Đủ giọng đọc',
+          state: !n ? 'idle' : voiceMissing.value ? 'todo' : 'ok' },
     { id: 'xuat', n: 5, label: 'Xuất & đăng', note: p.lastRender ? 'Đã xuất' : 'Chưa xuất', state: p.lastRender ? 'ok' : 'idle' },
   ]
 })
@@ -106,6 +104,10 @@ const next = computed(() => {
         { label: 'Xem các cảnh', go: () => goto('hinh') },
       ] }
   }
+  if (!project.value.scriptMode && voiceMissing.value) {
+    return { tone: 'info', title: `${voiceMissing.value} cảnh chưa có giọng đọc`, text: 'Tạo giọng đọc để video có tiếng và độ dài cảnh khớp với lời đọc.',
+      actions: [{ label: 'Tạo giọng tất cả', primary: true, go: () => run(() => api.voice(props.id, {})) }, { label: 'Chọn giọng', go: () => goto('amthanh') }] }
+  }
   if (!project.value.lastRender) {
     return { tone: 'ok', title: 'Mọi thứ đã sẵn sàng', text: 'Xuất video hoặc danh sách ảnh. Những lần sau chỉ dựng lại các cảnh bạn vừa sửa nên nhanh hơn.',
       actions: [{ label: 'Xuất video', primary: true, go: () => run(() => api.render(props.id)) }, { label: 'Tới phần xuất & đăng', go: () => goto('xuat') }] }
@@ -133,9 +135,9 @@ async function load() {
   try {
     project.value = await api.project(props.id)
     sb.value.topic = sb.value.topic || project.value.topic || ''
-    sb.value.niche = project.value.niche || 'story'
-    if (sb.value.niche === 'history') sb.value.scenes = 34
-    if (sb.value.niche === 'drama') sb.value.scenes = DRAMA_SHOTS
+    sb.value.niche = project.value.niche || 'history'
+    sb.value.slides = !!project.value.slides
+    sb.value.scenes = sb.value.niche === 'history' ? 34 : 6
   } catch (e) {
     error.value = e.message
   }
@@ -359,11 +361,6 @@ onBeforeUnmount(() => {
                        @portraits="(ids) => run(() => api.portraits(id, ids))" />
         </div>
 
-        <DramaWriter v-if="tab === 'kichban' && sb.niche === 'drama'" :project="project"
-                     :busy="running.some((j) => j.type.startsWith('drama') || j.type === 'storyboard')"
-                     @run="(step, body) => run(() => api.drama(id, step, body))"
-                     @use="(e) => { sb.topic = e.script; sb.append = false }" />
-
         <div v-show="tab === 'kichban'" id="step-kichban" class="panel">
           <h3>Kịch bản · nhờ Claude chia cảnh</h3>
           <div class="field">
@@ -376,22 +373,23 @@ onBeforeUnmount(() => {
             <p class="hint">{{ niche.hint }}</p>
           </div>
           <div class="field">
-            <label>{{ sb.niche === 'drama' ? 'Kịch bản một tập (dán nguyên văn: tiêu đề cảnh, hành động, TÊN: lời thoại)' : 'Chủ đề / mô tả video' }}</label>
-            <textarea v-model="sb.topic" :rows="sb.niche === 'drama' ? 14 : 2" :placeholder="niche.placeholder" />
-            <div v-if="sb.niche === 'facts' || sb.niche === 'history'" class="topic-chips" aria-label="Gợi ý chủ đề">
-              <button v-for="t in (sb.niche === 'history' ? HISTORY_TOPICS : FACT_TOPICS)" :key="t" type="button" class="topic-chip small" @click="sb.topic = t">{{ t }}</button>
+            <label>Chủ đề / mô tả video</label>
+            <textarea v-model="sb.topic" rows="2" :placeholder="niche.placeholder" />
+            <div v-if="sb.niche === 'history'" class="topic-chips" aria-label="Gợi ý chủ đề">
+              <button v-for="t in HISTORY_TOPICS" :key="t" type="button" class="topic-chip small" @click="sb.topic = t">{{ t }}</button>
             </div>
           </div>
           <div class="row">
-            <div style="width:90px"><label>{{ sb.niche === 'drama' ? 'Số shot' : 'Số cảnh' }}</label><input v-model.number="sb.scenes" type="number" min="1" :max="sb.niche === 'drama' ? MAX_SHOTS : 34" /></div>
+            <div style="width:90px"><label>Số cảnh</label><input v-model.number="sb.scenes" type="number" min="1" :max="sb.slides ? MAX_SLIDE_SCENES : null" /></div>
             <div style="width:140px"><label>Ngôn ngữ lời thoại</label><input v-model="sb.language" /></div>
             <div class="grow"><label>Phong cách hình</label><input v-model="sb.style" placeholder="cinematic, anime, flat illustration…" /></div>
           </div>
           <div class="row" style="margin-top:10px">
             <label class="row chk" title="Nhân vật đầu to, mắt to, thân nhỏ dễ thương (2–3 đầu)"><input v-model="sb.chibi" type="checkbox" /> Nhân vật chibi dễ thương</label>
             <label class="row chk"><input v-model="sb.append" type="checkbox" /> Thêm vào cuối (không thay thế)</label>
+            <label class="row chk" title="TikTok cho tối đa 35 ảnh mỗi bài (34 cảnh + ảnh bìa). Bỏ chọn khi làm video có giọng kể: không giới hạn số cảnh."><input v-model="sb.slides" type="checkbox" /> Đăng TikTok dạng ảnh lướt (tối đa 34 cảnh)</label>
             <span class="grow" />
-            <button class="primary" :disabled="!sb.topic" @click="run(() => api.storyboard(id, sb))"><Icon name="sparkles" /> {{ sb.niche === 'drama' ? 'Chia shot' : 'Tạo kịch bản' }}</button>
+            <button class="primary" :disabled="!sb.topic" @click="run(() => api.storyboard(id, sb))"><Icon name="sparkles" /> Tạo kịch bản</button>
           </div>
         </div>
 
@@ -418,10 +416,12 @@ onBeforeUnmount(() => {
         <div v-show="tab === 'amthanh'" id="step-amthanh" class="stack">
         <ProjectSound :project="project" :version="version" @changed="changed" @error="(m) => (error = m)"
                       @music="(p) => { project.musicFile = p.musicFile; project.musicStart = p.musicStart; project.updatedAt = p.updatedAt }" />
+        <ProjectVoice v-if="!project.scriptMode" :project="project" @changed="changed" />
         </div>
 
         <div v-show="tab === 'hinh'" id="step-hinh" class="row section">
           <h3 class="grow" style="margin:0">Cảnh ({{ project.scenes.length }}) · ~{{ totalDuration.toFixed(0) }}s</h3>
+          <button v-if="!project.scriptMode" @click="run(() => api.voice(id, {}))"><Icon name="mic" /> Tạo giọng tất cả</button>
           <button class="primary" :disabled="!emptyCount" title="Tạo hình cho các cảnh trống bằng Google Flow (service tạo ảnh hoặc extension, chọn trong Cài đặt)"
                   @click="run(() => api.flowExt(id))"><Icon name="flow" /> Flow ({{ emptyCount }} cảnh trống)</button>
           <button :disabled="!emptyCount" title="Chỉ tạo các cảnh đang trống hình, cùng nhân vật và phong cách"
@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
           :scene="s" :index="i" :total="project.scenes.length" :project-id="id" :version="version"
           :busy="busyScenes.has(s.id)"
           :is-ref="project.styleRefSceneId === s.id"
-          :cast="project.niche === 'drama' || castNames.length ? castNames : null"
+          :script-mode="project.scriptMode"
           @ref="setRef(s.id)"
           class="scene"
           @change="changed"
@@ -444,6 +444,7 @@ onBeforeUnmount(() => {
           @move="(d) => move(i, d)"
           @flow="(t) => run(() => (t === 'image' ? api.flowExt(id, [s.id]) : api.flow(id, s.id, t)))"
           @canva="run(() => api.canva(id, s.id))"
+          @voice="run(() => api.voice(id, { sceneId: s.id }))"
           @upload="(k, f) => upload(s, k, f)"
           @clear="(k) => clear(s, k)"
         />
@@ -486,7 +487,7 @@ onBeforeUnmount(() => {
 
         <details class="panel adv">
           <summary>Nâng cao · ra lệnh tự do cho Claude</summary>
-          <p class="muted small">Claude có quyền dùng các MCP đang bật (Playwright/Google Flow, Canva, Voicebox) trong thư mục dự án.</p>
+          <p class="muted small">Claude có quyền dùng các MCP đang bật (Playwright/Google Flow, Canva) trong thư mục dự án.</p>
           <textarea v-model="customPrompt" rows="3" placeholder="VD: Dùng Canva tạo thumbnail YouTube cho video này, lưu vào assets/thumbnail.png" />
           <div class="row" style="justify-content:flex-end;margin-top:8px">
             <button :disabled="!customPrompt" @click="run(() => api.agent(id, customPrompt))"><Icon name="play" /> Chạy</button>

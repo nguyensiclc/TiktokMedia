@@ -12,8 +12,7 @@ const profiles = ref([])
 const profileError = ref('')
 const open = ref(false)
 
-const vieneu = computed(() => settings.value?.voiceProvider !== 'voicebox')
-const defaultVoice = computed(() => (vieneu.value ? settings.value?.vieneuVoice : settings.value?.voiceProfileId) || '')
+const defaultVoice = computed(() => settings.value?.vieneuVoice || '')
 const defaultSpeed = computed(() => settings.value?.voiceSpeed || 1)
 
 const voice = computed(() => (props.project.voice != null ? props.project.voice : defaultVoice.value))
@@ -22,7 +21,7 @@ const custom = computed(() => props.project.voice != null || props.project.voice
 
 const voiceName = computed(() => {
   const id = voice.value
-  if (!id) return vieneu.value ? 'Hải Đăng (mặc định)' : 'chưa chọn'
+  if (!id) return 'Hải Đăng (mặc định)'
   return profiles.value.find((p) => p.id === id)?.name || id
 })
 
@@ -107,13 +106,13 @@ onMounted(async () => {
         <button class="small" @click="loadProfiles">↻ Tải lại</button>
       </div>
       <div v-if="profileError" class="row muted small">
-        <span class="grow">{{ vieneu ? 'VieNeu-TTS chưa chạy nên chưa có danh sách giọng.' : profileError }}</span>
-        <button v-if="vieneu" class="small primary" :disabled="starting" @click="startVieneu">
+        <span class="grow">VieNeu-TTS chưa chạy nên chưa có danh sách giọng.</span>
+        <button class="small primary" :disabled="starting" @click="startVieneu">
           {{ starting ? 'Đang khởi động… (khoảng 20 giây)' : 'Khởi động VieNeu' }}
         </button>
       </div>
       <VoicePicker v-else :model-value="voice" :voices="profiles" :speed="speed"
-                   :default-option="vieneu ? { id: '', name: 'Hải Đăng (mặc định của VieNeu)', gender: 'male' } : null"
+                   :default-option="{ id: '', name: 'Hải Đăng (mặc định của VieNeu)', gender: 'male' }"
                    @update:model-value="setVoice" />
       <p class="muted small" style="margin:6px 0 0">
         Đổi giọng hoặc tốc độ xong, bấm <strong>Tạo giọng tất cả</strong> để tạo lại audio cho các cảnh.

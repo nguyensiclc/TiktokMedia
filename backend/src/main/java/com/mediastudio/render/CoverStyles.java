@@ -52,10 +52,9 @@ final class CoverStyles {
         return null;
     }
 
-    static BufferedImage render(String style, BufferedImage src, String title, String teaser, String kicker,
-                                boolean facts, int w, int h) {
-        if ("classic".equals(style)) return CoverCard.render(src, title, teaser, kicker, facts, w, h);
-        Painter p = new Painter(src, title, teaser, kicker, facts, w, h);
+    static BufferedImage render(String style, BufferedImage src, String title, String teaser, String kicker, int w, int h) {
+        if ("classic".equals(style)) return CoverCard.render(src, title, teaser, kicker, w, h);
+        Painter p = new Painter(src, title, teaser, kicker, w, h);
         switch (style) {
             case "year" -> p.year();
             case "banner" -> p.banner();
@@ -83,10 +82,9 @@ final class CoverStyles {
         final boolean tall;
         final double bandTop, bandBottom;
         final String title, teaser, kicker;
-        final boolean facts;
         final Color accent, accentTop, accentBottom;
 
-        Painter(BufferedImage src, String title, String teaser, String kicker, boolean facts, int w, int h) {
+        Painter(BufferedImage src, String title, String teaser, String kicker, int w, int h) {
             System.setProperty("java.awt.headless", "true");
             this.w = w;
             this.h = h;
@@ -97,10 +95,9 @@ final class CoverStyles {
             this.title = CoverCard.nfc(title).toUpperCase(new Locale("vi"));
             this.teaser = CoverCard.nfc(teaser);
             this.kicker = CoverCard.nfc(kicker);
-            this.facts = facts;
-            accent = facts ? new Color(0x7F, 0xDB, 0xFF) : new Color(0xF7, 0xC5, 0x4A);
-            accentTop = facts ? new Color(0xE8, 0xFB, 0xFF) : new Color(0xFF, 0xF1, 0xB8);
-            accentBottom = facts ? new Color(0x5C, 0xD2, 0xFF) : new Color(0xF2, 0xA9, 0x2E);
+            accent = new Color(0xF7, 0xC5, 0x4A);
+            accentTop = new Color(0xFF, 0xF1, 0xB8);
+            accentBottom = new Color(0xF2, 0xA9, 0x2E);
             out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
             g = out.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
@@ -154,7 +151,7 @@ final class CoverStyles {
 
         void banner() {
             double x0 = w * 0.07;
-            Color box = facts ? new Color(0x7F, 0xDB, 0xFF) : new Color(0xFF, 0xD6, 0x0A);
+            Color box = new Color(0xFF, 0xD6, 0x0A);
             Layout l = fitLayout(k -> {
                 List<Item> it = new ArrayList<>();
                 it.add(pill(kicker, k, new Color(0xE5, 0x38, 0x3B), Color.WHITE, false, x0, false));
@@ -237,7 +234,7 @@ final class CoverStyles {
 
         void impact() {
             double x0 = w * 0.075, bar = ss * 0.014, tx = x0 + bar + ss * 0.035;
-            Color red = facts ? accent : new Color(0xFF, 0x3B, 0x30);
+            Color red = new Color(0xFF, 0x3B, 0x30);
             Layout l = fitLayout(k -> {
                 List<Item> it = new ArrayList<>();
                 Font kf = CoverCard.font(SEMI, Font.PLAIN, ss * 0.030f * k, kicker).deriveFont(Map.of(TextAttribute.TRACKING, 0.26f));

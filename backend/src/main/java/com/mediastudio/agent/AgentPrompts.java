@@ -40,9 +40,6 @@ final class AgentPrompts {
         String scene = s.imagePrompt == null ? "" : s.imagePrompt.trim();
         String tail = "\n\n" + composition(p.aspect) + "\n" + QUALITY;
         if (bible.isEmpty()) return scene + tail;
-        if ("facts".equals(p.niche)) {
-            return "VISUAL STYLE (identical in every picture of this video):\n" + bible + "\n\nTHIS PICTURE:\n" + scene + tail;
-        }
         return "STYLE AND CHARACTERS (keep exactly identical in every scene):\n" + bible
                 + "\n\nTHIS SCENE (show ONLY the characters this scene names; any character described above but not"
                 + " named here must NOT appear):\n" + scene + tail;
@@ -227,7 +224,6 @@ final class AgentPrompts {
     static String textOnlyImagePrompt(Project p, Scene s) {
         String bible = p.styleBible == null ? "" : p.styleBible.trim();
         if (!bible.isEmpty()) {
-            if ("facts".equals(p.niche)) return imagePrompt(p, s); // no recurring characters to keep
             return imagePrompt(p, s) + "\nDraw every character exactly as described in STYLE AND CHARACTERS: same face, hair,"
                     + " age, body, outfit and colours as in every other scene of this story.";
         }
@@ -311,16 +307,10 @@ final class AgentPrompts {
               - Battles and danger are shown in a playful, non-graphic way: no blood, no wounds, no corpses.
             """;
 
-    /** @param niche "story" (tale with characters and a moral), "facts" ("Bạn có biết?") or "history" (wars). */
+    /** @param niche "story" (tale with characters and a moral) or "history" (wars). */
     static String storyboard(String topic, int scenes, String language, String style, String aspect,
                              List<CharacterRef> chars, boolean append, String niche) {
-        if ("drama".equals(niche)) {
-            // Appending a drama = cutting the next episode / part: the prompt has no intro or closing to drop.
-            String d = storyboardDrama(topic, scenes, language, style, aspect, chars);
-            return style != null && style.toLowerCase().contains("chibi") ? d + CHIBI_RULES : d;
-        }
-        String full ="facts".equals(niche) ? storyboardFacts(topic, scenes, language, style, aspect)
-                : "history".equals(niche) ? storyboardHistory(topic, scenes, language, style, aspect, chars)
+        String full = "history".equals(niche) ? storyboardHistory(topic, scenes, language, style, aspect, chars)
                 : storyboardFull(topic, scenes, language, style, aspect, chars);
         if (style != null && style.toLowerCase().contains("chibi")) full = full + CHIBI_RULES;
         if (!append) return full;
@@ -328,65 +318,6 @@ final class AgentPrompts {
         int b = full.indexOf("Write ./storyboard.json");
         return full.substring(0, a) + "These scenes are appended to an existing video: do NOT add an introduction or a closing"
                 + " lesson scene.\n\n" + full.substring(b);
-    }
-
-    /**
-     * "Bạn có biết?" niche: a hook question, one surprising but TRUE fact per scene, a closing question for comments.
-     * No recurring characters: the style bible holds only the look, so every picture shares one style.
-     */
-    static String storyboardFacts(String topic, int scenes, String language, String style, String aspect) {
-        return ("""
-                Create a storyboard for a short "Did you know?" video (TikTok / Reels / Shorts) about science, space and
-                nature facts. Its goal is that viewers watch to the end, then comment and share.
-
-                Topic / brief: %s
-                Number of scenes: %d (including the hook and the closing scene). If the topic names a number of facts
-                (e.g. "5 sự thật…"), write exactly that many fact scenes plus the hook and the closing scene instead.
-                Narration language: %s
-                Visual style: %s
-                Aspect ratio: %s
-
-                ACCURACY (very important): only facts that are true and well established by science (NASA, ESA, textbooks,
-                encyclopedias). No myths, no rumours, no made-up numbers. Use rounded numbers with "khoảng" / "hơn" when exact
-                values vary. If a fact is often misunderstood, state the correct version. Never present a theory as certain.
-
-                FIXED STRUCTURE (always):
-                  - The FIRST scene is the HOOK (the first 3 seconds decide everything): one short, punchy sentence that
-                    creates curiosity, e.g. "Bạn có biết trên sao Kim, một ngày dài hơn một năm?" or "99%% mọi người không
-                    biết điều này về Mặt Trời…". Never start with a greeting or "Hôm nay chúng ta sẽ…". Its picture is the
-                    most striking, dramatic image of the whole video.
-                  - Each middle scene is ONE fact, ordered from interesting to most mind-blowing (keep the best for last).
-                    Narration: state the fact, then one short "why / how" or a comparison people can picture
-                    (e.g. "đủ để chứa 1,3 triệu Trái Đất"). Use quick transitions between facts ("Nhưng còn lạ hơn…",
-                    "Và điều số 3 mới thật sự đáng sợ…") to keep people watching.
-                  - The LAST scene is the closing: a question that invites comments (e.g. "Bạn thấy sự thật nào khó tin nhất?
-                    Bình luận cho mình biết nhé!") and a short invitation to follow for more. Its picture is a calm, beautiful
-                    wide shot fitting the topic.
-
-                Write ./storyboard.json (overwrite it) as one JSON object:
-                {
-                  "styleBible": "...",
-                  "scenes": [{"narration": "...", "imagePrompt": "..."}]
-                }
-
-                styleBible (English, 50-120 words) is prepended to every image prompt so all pictures look like one video:
-                  - STYLE: one medium / art style, colour palette, lighting, mood (e.g. "cinematic photorealistic space art,
-                    deep blues and glowing oranges, dramatic rim light, high detail"). Describe no characters.
-                  - Always end with: "No text, no captions, no numbers, no labels, no watermarks in the image."
-
-                For each scene:
-                  - narration: 1-3 short, energetic sentences in the narration language (about 5-10 seconds read aloud),
-                    written to be spoken: simple words, no lists, no parentheses.
-                """ + WRITING_RULES + """
-                  - imagePrompt (English): a vivid, scientifically plausible picture that SHOWS the fact, written as
-                    "Subject: <main thing>. Setting: <where, background, light>. Details: <what makes the fact visible, e.g.
-                    a scale comparison>. Framing: <shot type, angle>." Vary framing between scenes (extreme wide, close-up
-                    macro, over-the-shoulder of a tiny astronaut for scale…). Never ask for text, diagrams with labels,
-                    charts or numbers in the picture: the narration carries the information.
-                Use only your own knowledge: do not search the web, do not run shell commands or scripts. Create the file directly
-                with your file-writing tool. Write only that file, nothing else.
-                """).formatted(topic, scenes, language,
-                blankTo(style, "cinematic photorealistic, dramatic lighting, rich colours, high detail"), aspect);
     }
 
     /**
@@ -405,11 +336,6 @@ final class AgentPrompts {
                         (sông, núi, nhà, trận) lowercase.
                 """;
 
-    /**
-     * Maximum scenes of any storyboard: TikTok allows 35 photos per post and the cover slide is added on top,
-     * so the story itself gets at most 34.
-     */
-    public static final int MAX_SCENES = com.mediastudio.project.Project.MAX_SCENES;
 
     /**
      * History niche, wars of the photography era: Claude finds a real, verified photo for the scenes that have one,
@@ -471,8 +397,8 @@ final class AgentPrompts {
         return Files.exists(f) ? f : null;
     }
 
-    /** Default and maximum scene count of a history video (the 7-part structure below is laid out for 34). */
-    static final int HISTORY_SCENES = MAX_SCENES;
+    /** Default scene count of a history video (the 7-part structure below is laid out for 34). */
+    static final int HISTORY_SCENES = 34;
 
     /**
      * History niche (resistance wars, invasions, civil wars): always the same 7 parts so viewers understand WHY it
@@ -480,7 +406,8 @@ final class AgentPrompts {
      */
     static String storyboardHistory(String topic, int scenes, String language, String style, String aspect,
                                     List<CharacterRef> chars) {
-        int n = Math.max(7, Math.min(scenes, HISTORY_SCENES));
+        // The caller applies the 34-scene cap of swipe-photo posts; a narrated video may be longer.
+        int n = Math.max(7, scenes);
         return characterBrief(chars) + ("""
                 Create a storyboard for a short narrated HISTORY video (TikTok / Reels / Shorts) about a war: a resistance
                 against invaders, an uprising or a civil war. Viewers must come away understanding three things: WHY the
@@ -639,101 +566,6 @@ final class AgentPrompts {
                 """).formatted(topic, n, language,
                 blankTo(style, chars == null || chars.isEmpty()
                         ? "epic cinematic historical painting of feudal Vietnam, dramatic lighting, rich detail"
-                        : "exactly the art style of the character reference images (same medium, rendering, palette)"),
-                aspect);
-    }
-
-    /** Usual shot count of one drama episode (2–3 minutes of 2–4 s shots). */
-    static final int DRAMA_SHOTS = 40;
-
-    /**
-     * Drama niche: the user pastes one episode of a screenplay (scene headings, action lines, CHARACTER: dialogue).
-     * It is cut into shots; every line of dialogue is kept word for word and spoken by that character's own voice,
-     * so there is no narrator. Each shot names its speaker; on-screen text (messages, caption cards) is never voiced.
-     */
-    static String storyboardDrama(String screenplay, int shots, String language, String style, String aspect,
-                                  List<CharacterRef> chars) {
-        return characterBrief(chars) + ("""
-                You are the director and editor of a vertical short DRAMA series (TikTok / Reels / Shorts). Below is ONE
-                episode of its screenplay. Cut it into SHOTS for a motion-comic style video: every shot is one still picture
-                (slow zoom added later) with at most one line of dialogue, spoken by that character's own voice.
-                There is NO narrator: the characters' voices, the pictures and on-screen text tell the story.
-
-                SCREENPLAY (the source; keep its order and its words):
-                <<<
-                %s
-                >>>
-
-                Target number of shots: about %d (the screenplay decides; more is fine when the dialogue needs it)
-                Dialogue language: %s
-                Visual style: %s
-                Aspect ratio: %s
-
-                Write ./storyboard.json (overwrite it) as one JSON object:
-                {
-                  "styleBible": "...",
-                  "characters": [{"name": "...", "look": "..."}],
-                  "cast": [{"name": "...", "gender": "male|female", "note": "..."}],
-                  "scenes": [{"speaker": "...", "narration": "...", "imagePrompt": "...", "seconds": 3}]
-                }
-
-                cast: EVERY speaker of the episode (main and minor: "Bảo vệ", "Đồng nghiệp 1"…), except TEXT.
-                  - name: how the character is called, in normal capitalisation (the screenplay writes it in capitals):
-                    "KHẢI:" → "Khải", "ÔNG HOÀNG:" → "Ông Hoàng", "TRƯỞNG NHÓM MỚI (HÀ):" → "Hà", "ĐỒNG NGHIỆP 1:" →
-                    "Đồng nghiệp 1". One name per person, used identically everywhere (speaker, characters, prompts).
-                  - gender: "male" or "female". note (English): age and voice manner, e.g. "42, deep, slow, cold, mocking".
-
-                characters: the RECURRING people who are seen (not one-off extras), same names as in cast, with "look" =
-                  their fixed appearance in English (gender, age, Vietnamese, face, hairstyle, body, signature outfit with
-                  colours, one distinctive accessory, e.g. Diệp's ring). The app draws a reference portrait from it.
-
-                styleBible (English, 100-220 words), prepended to every picture prompt, self-contained:
-                  - STYLE: one look for the whole series. Default: cinematic modern Asian drama still, realistic, shallow depth
-                    of field, moody contrast; cool blue-grey palette for the executive floor, warmer light in homes and cafés.
-                  - CHARACTERS: each recurring character's fixed look (as in characters), using the same names.
-                  - SETTING: the recurring places (meeting room, open office, corridor…) described once.
-                  - Always end with: "No text, no captions, no subtitles, no watermarks in the image."
-
-                SHOTS (the core of the job):
-                  1. Follow the screenplay from its first line to its last. Shot 1 is the episode's first beat as written,
-                     straight into the conflict: no title card, no introduction, no closing lesson, no recap you invent.
-                  2. DIALOGUE: every "NAME: line" becomes a shot whose speaker = that cast name and narration = the line
-                     WORD FOR WORD (same words, same order, same punctuation). Never paraphrase, shorten, merge or add lines.
-                     - Parenthetical directions inside or before a line ("(cười nhẹ)", "(ngắt lời)", "(nhỏ)", "(qua điện
-                       thoại)") are NOT spoken: remove them from narration and use them for the expression / framing.
-                     - A line longer than about 20 words is split at a sentence or comma boundary into 2 shots with the same
-                       speaker: the second one shows the listener's reaction or a different framing.
-                     - "X (giọng Y)" or a written note read in Y's voice → speaker = Y.
-                  3. ON-SCREEN TEXT: text messages ("TIN NHẮN:"), caption cards ("TEXT TRÊN MÀN HÌNH:"), notes, screen
-                     contents the viewer must read → speaker = "TEXT", narration = the exact words (it is shown, not voiced).
-                     Its picture shows the object (phone in a hand, laptop screen, note paper) with the text area left
-                     blank: picture generators cannot write words. A caption card like "Còn 30 ngày…" is a dark, moody
-                     frame (black background or a dim shot of the empty chair). seconds = words / 3, at least 2.
-                  4. ACTION lines and inserts become SILENT shots (speaker "", narration ""), seconds 1.5-4, but only the
-                     beats the viewer must see: the establishing shot of each new scene heading, key actions (a file thrown on
-                     the table, the badge taken off), inserts ("Insert:", "Cận …": the ring being twisted, the PC label), and
-                     the reaction close-ups that carry a twist. Do not make a silent shot for every sentence.
-                  5. Timecodes like "(0:00)", "(1:50)" are guides only: never put them in narration or prompts.
-                  6. END: the last shot is the episode's final beat (the cliffhanger / cut to black), exactly as written.
-
-                imagePrompt (English) for each shot, ONLY what is specific to it, in this form:
-                  "Characters: <names in frame, exactly as in characters>. Setting: <place, light, time>. Action: <what each
-                  does, expression>. Framing: <shot size, angle, who is where>."
-                  - When the shot has a speaker, that person is in frame with the face clearly visible (talking, mouth slightly
-                    open), unless the line is heard over a phone or from off screen.
-                  - Vary framing like a TV drama: wide establishing shot when a scene starts, medium two-shots for exchanges,
-                    close-ups for emotional lines and reactions, extreme close-ups for inserts and objects, over-the-shoulder
-                    shots for confrontations, low angle for power (the villain), high angle for the humiliated hero.
-                  - Name absent recurring characters only as "<name> is NOT in this scene." when it matters.
-                  - Never ask for written words, logos or readable screens in the picture.
-
-                Narration rules: dialogue stays word for word, but numbers already written as words may stay; when you must
-                write a number yourself use digits.
-                """ + WRITING_RULES + """
-                Write only that file, nothing else.
-                """).formatted(screenplay, shots, language,
-                blankTo(style, chars == null || chars.isEmpty()
-                        ? "cinematic modern Asian drama still, realistic, shallow depth of field, moody contrast"
                         : "exactly the art style of the character reference images (same medium, rendering, palette)"),
                 aspect);
     }

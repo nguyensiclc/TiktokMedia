@@ -8,7 +8,6 @@ import com.mediastudio.job.Job;
 import com.mediastudio.settings.AppSettings;
 import com.mediastudio.settings.SettingsService;
 import com.mediastudio.voice.VieneuClient;
-import com.mediastudio.voice.VoiceboxClient;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -22,18 +21,16 @@ import java.util.concurrent.TimeUnit;
 @RequestMapping("/api")
 public class SystemController {
     private final SettingsService settings;
-    private final VoiceboxClient voicebox;
     private final McpConfigWriter mcp;
 
     private final AgentService agent;
 
     private final VieneuClient vieneu;
 
-    public SystemController(SettingsService settings, VoiceboxClient voicebox, McpConfigWriter mcp, AgentService agent,
+    public SystemController(SettingsService settings, McpConfigWriter mcp, AgentService agent,
                             VieneuClient vieneu) {
         this.vieneu = vieneu;
         this.settings = settings;
-        this.voicebox = voicebox;
         this.mcp = mcp;
         this.agent = agent;
     }
@@ -52,19 +49,10 @@ public class SystemController {
         out.add(tool("FFprobe", List.of(s.ffprobePath, "-version")));
         out.add(tool("Claude CLI", List.of(s.claudePath, "--version")));
         out.add(tool("Node / npx (Playwright MCP)", List.of(isWindows() ? "cmd" : "sh", isWindows() ? "/c" : "-c", "npx --version")));
-        if ("voicebox".equals(s.voiceProvider)) {
-            try {
-                int n = voicebox.profiles().size();
-                out.add(item("Voicebox", true, n + " voice profile tại " + s.voiceboxUrl));
-            } catch (Exception e) {
-                out.add(item("Voicebox", false, "Không kết nối được " + s.voiceboxUrl + " — hãy mở ứng dụng Voicebox"));
-            }
-        } else {
-            boolean py = s.vieneuPython != null && !s.vieneuPython.isBlank() && Files.exists(Path.of(s.vieneuPython));
-            if (vieneu.reachable()) out.add(item("VieNeu-TTS", true, "Đang chạy tại " + s.vieneuUrl));
-            else if (py && s.vieneuAutoStart) out.add(item("VieNeu-TTS", true, "Chưa chạy — sẽ tự khởi động khi tạo giọng"));
-            else out.add(item("VieNeu-TTS", false, py ? "Chưa chạy tại " + s.vieneuUrl : "Chưa cấu hình python.exe của venv VieNeu"));
-        }
+        boolean py = s.vieneuPython != null && !s.vieneuPython.isBlank() && Files.exists(Path.of(s.vieneuPython));
+        if (vieneu.reachable()) out.add(item("VieNeu-TTS", true, "Đang chạy tại " + s.vieneuUrl));
+        else if (py && s.vieneuAutoStart) out.add(item("VieNeu-TTS", true, "Chưa chạy — sẽ tự khởi động khi tạo giọng"));
+        else out.add(item("VieNeu-TTS", false, py ? "Chưa chạy tại " + s.vieneuUrl : "Chưa cấu hình python.exe của venv VieNeu"));
         return out;
     }
 

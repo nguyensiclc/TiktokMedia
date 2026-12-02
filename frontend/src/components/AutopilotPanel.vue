@@ -20,7 +20,6 @@ const busy = ref(false)
 const NICHES = [
   { id: 'history', label: 'Lịch sử · chiến tranh', scenes: 34 },
   { id: 'story', label: 'Truyện · cổ tích', scenes: 12 },
-  { id: 'facts', label: 'Bạn có biết?', scenes: 7 },
 ]
 const VIEW = [
   { id: 'SELF_ONLY', label: 'Chỉ mình tôi' },
