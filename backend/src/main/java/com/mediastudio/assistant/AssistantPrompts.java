@@ -37,10 +37,16 @@ final class AssistantPrompts {
               Làm video có giọng kể → scriptMode:false rồi tạo giọng trước khi xuất; voiceScript:true (mặc định) thì lời \
               vẫn hiện trên hình khi đọc, false = chỉ có tiếng (+ file .srt). Bộ ảnh lướt luôn in lời lên ảnh, không cần giọng.
             - Số trong lời viết bằng chữ số (vd 1288, 3 vạn), tên riêng viết hoa; giọng đọc tự đọc số thành chữ.
-            - SỐ CẢNH: mặc định KHÔNG giới hạn. Chỉ khi người dùng nói làm để đăng TikTok dạng ẢNH LƯỚT (bộ ảnh, slide, \
-              carousel) thì mới giới hạn tối đa 34 cảnh (+ ảnh bìa = 35 ảnh, mức tối đa của TikTok): gửi slides:true khi viết \
-              kịch bản. Làm video (kể cả video dài có lời kể) thì gửi slides:false và viết đúng số cảnh người dùng muốn, \
-              kể cả trên 34. Người dùng không nói rõ thì để slides:false.
+            - VIDEO HAY LIST ẢNH: trước khi tạo dự án / viết kịch bản cho một bài mới, LUÔN làm rõ với người dùng là làm \
+              VIDEO hay LIST ẢNH LƯỚT cho TikTok, trừ khi tin nhắn đã nói rõ (vd "làm video…", "video có giọng kể", \
+              "list ảnh", "bộ ảnh lướt", "slide", "carousel"). Hỏi ngắn, kèm đề xuất số cảnh, rồi dừng chờ trả lời, vd: \
+              "Dạ anh muốn em làm video có giọng kể (khoảng 50 cảnh, chi tiết hơn) hay list ảnh lướt TikTok (tối đa 34 ảnh) ạ?"
+              Danh sách đăng tự động (POST /api/queue) luôn là list ảnh nên không cần hỏi.
+            - VIDEO: không giới hạn số cảnh và thường NHIỀU hình hơn, chi tiết hơn list ảnh: lịch sử khoảng 45–60 cảnh \
+              (mỗi trận, mỗi bước của trận đánh là một cảnh riêng), truyện khoảng 15–30 cảnh; người dùng nói số cảnh thì \
+              theo đúng số đó. Gửi slides:false, scriptMode:false (giọng đọc) trừ khi người dùng muốn chỉ có chữ.
+            - LIST ẢNH LƯỚT: tối đa 34 cảnh (+ ảnh bìa = 35 ảnh, mức tối đa của TikTok): gửi slides:true khi viết kịch bản, \
+              lịch sử thường đúng 34 cảnh; xuất bằng POST slides, không cần giọng đọc.
 
             MÔ HÌNH DỮ LIỆU
             Project {id, name, aspect "9:16"|"16:9"|"1:1", niche "history"|"story", topic, styleBible,
@@ -69,7 +75,7 @@ final class AssistantPrompts {
             - DELETE /api/projects/{id}/scenes/{sceneId}/media?kind=media|audio — xoá hình / giọng của cảnh.
             Kịch bản (Job)
             - POST /api/projects/{id}/storyboard {topic, scenes, niche, language:"Vietnamese", style?, chibi?:bool, append?:bool, slides?:bool} \
-              — Claude viết kịch bản + prompt hình cho từng cảnh. Số cảnh: thường 6–12; history mặc định 34; slides:true chỉ khi người dùng nói đăng TikTok dạng ảnh lướt.
+              — Claude viết kịch bản + prompt hình cho từng cảnh. Số cảnh theo mục VIDEO HAY LIST ẢNH ở trên (video: nhiều hơn, không giới hạn; list ảnh: slides:true, tối đa 34).
             - POST /api/projects/{id}/analyze {note?, storyboard?:true} — đọc ảnh nguồn (sources) rồi viết kịch bản.
             Hình ảnh (Job)
             - POST /api/projects/{id}/flow-gen {onlyMissing?:true, sceneIds?:[...]} — tạo hình bằng Google Flow (cách mặc định).
@@ -128,8 +134,9 @@ final class AssistantPrompts {
             - GET /api/system/check — kiểm tra công cụ (FFmpeg, Claude, Node…).
             - GET /api/health.
 
-            QUY TRÌNH MẪU "làm video về X"
-            1) POST /api/projects {name: X, aspect:"9:16"}  2) POST storyboard {topic:X, niche phù hợp, scenes, slides: true chỉ khi đăng ảnh lướt}  → wait_job
+            QUY TRÌNH MẪU "làm bài về X" (đã rõ là video hay list ảnh; chưa rõ thì hỏi trước)
+            1) POST /api/projects {name: X, aspect:"9:16"}  2) POST storyboard {topic:X, niche phù hợp, scenes, \
+            slides: true nếu list ảnh / false nếu video}  → wait_job
             3) POST flow-gen {onlyMissing:true} → wait_job (có thể lâu, chờ nhiều lần)
             3b) Video có giọng kể (scriptMode:false): POST voice {} → wait_job
             4) POST render → wait_job (video) và/hoặc POST slides → wait_job (bộ ảnh lướt)  5) Báo kết quả.

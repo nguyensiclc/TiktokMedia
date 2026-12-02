@@ -326,10 +326,14 @@ final class AgentPrompts {
      */
     static final String WRITING_RULES = """
                     WRITING RULES for the narration (except text that must stay word for word from a source):
-                      - Write EVERY number with digits, never with words: years and dates ("năm 938", "ngày 12/3/938",
-                        "mùa xuân năm 939", "thế kỷ 10"), quantities ("10.000 quân", "hơn 1.000 chiến thuyền",
-                        "1,3 triệu", "40%%"), ages, distances, ordinals ("lần thứ 3"). Use "." between thousands and ","
-                        for decimals, the Vietnamese way.
+                      - Write EVERY number with digits, never with words: years ("năm 938", "thế kỷ 10"), quantities
+                        ("10.000 quân", "hơn 1.000 chiến thuyền", "1,3 triệu", "40%%"), ages, distances, ordinals
+                        ("lần thứ 3"). Use "." between thousands and "," for decimals, the Vietnamese way.
+                      - DATES: always spell the parts out as "ngày X tháng Y năm Z" ("ngày 30 tháng 12 năm 1075",
+                        "tháng 1 năm 1077", "mùa xuân năm 939"). NEVER write "/" in a date or anywhere else ("12/3/938" is
+                        read aloud like a fraction). No other symbol that sounds like maths either: write a span as
+                        "từ năm 1075 đến năm 1077" (never "1075-1077"), never "~", "+", "x", "=" or "→" in narration.
+                        A date from the old chronicles is lunar: say "theo âm lịch" when it matters.
                       - Capitalise every proper name as a proper noun: people (Ngô Quyền, Lưu Hoằng Tháo), places, rivers,
                         mountains, countries, dynasties and states (sông Bạch Đằng, Cổ Loa, Đại Việt, nhà Nam Hán), battles,
                         titles used as names. Capitalise each syllable of Vietnamese names; keep common nouns before them
@@ -435,46 +439,52 @@ final class AgentPrompts {
 
                 FIXED STRUCTURE (always, for every history video, in this order). Laid out for 34 scenes; with a different
                 scene count keep all 7 parts in the same order and scale each part's share (Part 1 is ALWAYS exactly one
-                scene, Part 4 always the longest):
+                scene, Part 4 always about two thirds of the video). Spend few words on background and causes: viewers
+                come for the FIGHTING, so most of the video is the battles themselves, told step by step. With MORE than
+                34 scenes (a detailed video), put the extra scenes into Part 4: more battles and more steps of each battle
+                (troop movements, each assault, each counter-attack, named commanders, figures), never a longer intro.
                   PART 1 - HOOK (scene 1 only, never more than one scene):
-                    1. One short, striking opening: the most dramatic fact or a paradox of the war ("Một đội quân từng
-                       chinh phục nửa thế giới… lại thất bại ở đây."), with the year and who fought whom in the same
-                       breath, ending on the question the video answers ("Vì sao…?" / "Bằng cách nào…?"). At most 2
-                       sentences. Never a greeting or "Hôm nay chúng ta sẽ…". Its picture is the most dramatic moment of
-                       the decisive battle. Do NOT spend more scenes on introduction: go straight into the story.
-                  PART 2 - BACKGROUND AND CAUSES (scenes 2-6, ~15%%):
-                    2. The country before the war (dynasty, rulers, people's life).
-                    3. The enemy (or the opposing faction in a civil war): who they were and how strong.
-                    4. Their ambition or plan, or the internal conflict behind a civil war.
-                    5. The spark: the event that started the war.
-                    6. How the court and the people reacted, and the decision to fight: a recorded proclamation,
-                       oath, council or call to arms.
-                  PART 3 - THE TWO SIDES (scenes 7-10, ~12%%):
-                    7. Our commander(s): who they were.
-                    8. The enemy commander(s).
-                    9. Comparing the forces (troops, weapons, terrain) with the real recorded figures.
-                    10. Each side's strategy.
-                  PART 4 - HOW IT UNFOLDED (scenes 11-26, ~47%%, the heart of the video), in chronological order, with
-                  dates when known:
-                    11-15. Early phase: the attack, the first battles, hardships or a strategic retreat.
-                    16-20. Turning point: preparation and counter-attack; scene 20 shows the real clever tactic, ambush,
+                    1. One short, striking opening: the most dramatic moment or number of the war ("10 vạn quân Tống bị
+                       chặn đứng trước một dòng sông rộng chưa đầy 100 mét…"), with the year and who fought whom, ending
+                       on the question the video answers ("Bằng cách nào…?"). At most 2 sentences. Never a greeting or
+                       "Hôm nay chúng ta sẽ…". Its picture is the most dramatic moment of the decisive battle.
+                  PART 2 - BACKGROUND AND CAUSES (scenes 2-3 only, ~6%%, keep it brief):
+                    2. Who the enemy was and what they wanted, in one breath (no long description of the country).
+                    3. The spark that started the war and the decision to fight (a recorded proclamation or council).
+                  PART 3 - THE TWO SIDES (scenes 4-6, ~9%%), with real figures:
+                    4. The commanders of both sides (name, rank, one fact that matters for the fighting).
+                    5. The forces in numbers: troops, cavalry, ships, labourers, weapons, for EACH side.
+                    6. Each side's plan and the battlefield (river, pass, fortress), with distances when known.
+                  PART 4 - THE BATTLES (scenes 7-28, ~65%%, the heart of the video), in strict chronological order, ONE
+                  concrete military moment per scene, each with its date ("ngày X tháng Y năm Z" when recorded):
+                    7-12. Opening moves: the first attacks, which forts or towns were taken or lost, how many troops took
+                          part, how long a siege lasted, what each side lost.
+                    13-18. Turning point: movements, ambushes, river or naval fights; scene 18 shows the real clever tactic,
                            terrain or weather that changed the war (a true "twist" that keeps people watching).
-                    21-26. The decisive battle(s): the main steps, the climax, the moment of victory or defeat.
-                  PART 5 - RESULT (scenes 27-30, ~12%%):
-                    27. The outcome of the decisive battle: losses, commanders captured, killed or fleeing.
-                    28. How the war ended: treaty, withdrawal, unification.
-                    29. What happened to the main figures afterwards.
-                    30. The country after the war.
-                  PART 6 - MEANING (scenes 31-33, ~9%%):
-                    31. Why one side won (or lost): 2-3 core reasons.
-                    32. Historical significance and lasting influence.
-                    33. What remains today: relics, temples, festivals, street names.
+                    19-28. The decisive battle, blow by blow: the approach, the first assault, the defence holding, the
+                           counter-attack, the climax, the moment of victory or defeat. Say which unit did what, where, how
+                           many men were involved and how many fell or were captured.
+                  PART 5 - RESULT (scenes 29-31, ~9%%), with numbers:
+                    29. Losses of each side: killed, wounded, captured, ships and horses lost, as recorded.
+                    30. How the war ended: retreat, treaty, territory, with the date.
+                    31. What became of the main commanders afterwards.
+                  PART 6 - MEANING (scenes 32-33, ~6%%):
+                    32. Why one side won: 2-3 military reasons.
+                    33. What it changed and what remains today (relics, temples, festivals, street names).
                   PART 7 - CLOSING (scene 34):
                     34. One moving closing line and a call to follow for the next episode of the history series.
                        Its picture is a calm, majestic wide shot (a monument, a river, a sunrise over the battlefield).
 
-                RESEARCH FIRST (2 to 6 WebSearch / WebFetch calls in total; both searches below are required):
-                  - Check the key facts of this war on the web (dates, places, commanders, numbers, tactics) and fix
+                NUMBERS (very important): history videos live on concrete figures. Almost every scene of Parts 3, 4 and 5
+                gives at least one documented number: troops, cavalry, ships, labourers, killed, wounded, captured, days
+                of a siege, kilometres marched, width of a river, height of a wall. Look them up during research and say
+                where a figure comes from when sources differ ("theo Đại Việt sử ký toàn thư", "sử Tống chép", "theo
+                sử cũ", "các nhà sử học ước tính"). Never invent a number: when none is recorded, give another concrete
+                fact (a place, a date, a weapon) instead of a vague phrase.
+
+                RESEARCH FIRST (3 to 8 WebSearch / WebFetch calls in total; both searches below are required):
+                  - Check the key facts of this war on the web (dates, places, commanders, tactics) and collect the
+                    NUMBERS: troops and ships of each side, losses, prisoners, siege lengths, dates of each battle. Fix
                     anything you are not sure of. Prefer Vietnamese encyclopedias and reputable history sources.
                   - REQUIRED second search (in Vietnamese, e.g. "tượng <name> đền thờ"): look up how each main figure is traditionally depicted in Vietnam (temple statues, worship portraits,
                     famous monuments: pose, beard, headwear, robe or armour colours, weapon, mount, emblem), and the real
