@@ -60,6 +60,7 @@ public class ProjectController {
             p.voice = body.voice;
             p.voiceSpeed = body.voiceSpeed;
             p.scriptMode = body.scriptMode;
+            p.voiceScript = body.voiceScript;
             p.slides = body.slides;
             if (body.musicVolume != null) p.musicVolume = Math.max(0, Math.min(1, body.musicVolume));
             p.musicStart = body.musicStart == null ? 0.0 : Math.max(0, body.musicStart);

@@ -90,6 +90,11 @@ async function remove() {
       </label>
     </div>
 
+    <label v-if="!project.scriptMode" class="row chk" style="margin:10px 0 0">
+      <input type="checkbox" :checked="project.voiceScript !== false" @change="project.voiceScript = $event.target.checked; emit('changed')" />
+      Hiện lời trên hình trong lúc đọc (vừa nghe vừa đọc được)
+    </label>
+
     <div class="field" style="margin-top:12px">
       <label>Nhạc nền (không lời, phát suốt video, tự lặp và nhỏ dần ở cuối)</label>
       <div class="row">

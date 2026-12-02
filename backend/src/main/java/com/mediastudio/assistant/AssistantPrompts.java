@@ -34,7 +34,8 @@ final class AssistantPrompts {
             - Không bịa dữ kiện lịch sử; app đã tự tra cứu khi viết kịch bản lịch sử.
             - Mỗi dự án có 2 chế độ lời: GIỌNG ĐỌC (scriptMode:false, mặc định của dự án mới: VieNeu-TTS đọc lời từng cảnh, \
               video có tiếng + phụ đề .srt) hoặc SCRIPT (scriptMode:true: không có tiếng, lời hiện trên hình). \
-              Làm video có giọng kể → scriptMode:false rồi tạo giọng trước khi xuất. Bộ ảnh lướt luôn in lời lên ảnh, không cần giọng.
+              Làm video có giọng kể → scriptMode:false rồi tạo giọng trước khi xuất; voiceScript:true (mặc định) thì lời \
+              vẫn hiện trên hình khi đọc, false = chỉ có tiếng (+ file .srt). Bộ ảnh lướt luôn in lời lên ảnh, không cần giọng.
             - Số trong lời viết bằng chữ số (vd 1288, 3 vạn), tên riêng viết hoa; giọng đọc tự đọc số thành chữ.
             - SỐ CẢNH: mặc định KHÔNG giới hạn. Chỉ khi người dùng nói làm để đăng TikTok dạng ẢNH LƯỚT (bộ ảnh, slide, \
               carousel) thì mới giới hạn tối đa 34 cảnh (+ ảnh bìa = 35 ảnh, mức tối đa của TikTok): gửi slides:true khi viết \
@@ -43,7 +44,7 @@ final class AssistantPrompts {
 
             MÔ HÌNH DỮ LIỆU
             Project {id, name, aspect "9:16"|"16:9"|"1:1", niche "history"|"story", topic, styleBible,
-              scenes:[Scene], scriptMode, voice (giọng của dự án; null = mặc định Cài đặt), voiceSpeed (0.5–2), \
+              scenes:[Scene], scriptMode, voiceScript (giọng đọc + hiện lời trên hình, mặc định true), voice (giọng của dự án; null = mặc định Cài đặt), voiceSpeed (0.5–2), \
               musicFile, musicVolume, lastRender, slideFiles, slidesZip,
               coverTitle, coverTeaser, tiktokTitle, tiktokCaption, characters:[{id,name,description,file}], sources:[file],
               slides (true = làm để đăng ảnh lướt, tối đa 34 cảnh; false = video, không giới hạn),
@@ -61,7 +62,7 @@ final class AssistantPrompts {
               GET /api/projects/{id} — chi tiết đầy đủ.
             - POST /api/projects {name, aspect} — tạo dự án (trả Project).
             - PUT /api/projects/{id} — lưu: gửi lại TOÀN BỘ Project vừa GET sau khi sửa (name, aspect, topic, niche, styleBible, \
-              scriptMode, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration}]). \
+              scriptMode, voiceScript, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration}]). \
               Cảnh không có trong scenes sẽ bị xoá; thứ tự scenes = thứ tự cảnh.
             - DELETE /api/projects/{id} — xoá dự án (hỏi trước).
             - POST /api/projects/{id}/scenes/{sceneId}/duplicate — nhân đôi cảnh.

@@ -360,7 +360,9 @@ public class RenderService {
             double dur = p.sceneDuration(s, audio != null);
 
             // Incremental render: a scene is only rebuilt when something that shows up in it has changed.
-            String text = p.scriptMode ? continued(s.narration, i == p.scenes.size() - 1) : "";
+            // Script mode: words only (with "..." to show more follows). Voice mode: the words read aloud, if wanted.
+            String text = p.scriptMode ? continued(s.narration, i == p.scenes.size() - 1)
+                    : p.voiceScript && audio != null && s.narration != null ? s.narration.trim() : "";
             String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + w + "x" + h + "|kb=" + p.kenBurns
                     + "|script=" + p.scriptMode + "|dur=" + String.format(Locale.ROOT, "%.3f", dur)
                     + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text);
@@ -378,13 +380,14 @@ public class RenderService {
             String seg = String.format("seg-%03d.mp4", i);
             ctx.log(String.format(Locale.ROOT, "▶ Cảnh %d/%d (%.1fs)%s%s", i + 1, p.scenes.size(), dur,
                     media == null ? " — không có hình, dùng nền đen" : "",
-                    p.scriptMode ? " — chữ script trên hình" : audio == null ? " — không có giọng" : ""));
+                    p.scriptMode ? " — chữ script trên hình" : audio == null ? " — không có giọng"
+                            : text.isEmpty() ? "" : " — giọng đọc + chữ trên hình"));
 
             // Script mode: draw the text where this picture is calmest (cached, shared with the editor preview).
             Path overlay = null;
-            if (p.scriptMode && !text.isEmpty()) {
+            if (!text.isEmpty()) {
                 try {
-                    overlay = overlay(p, i);
+                    overlay = overlay(p, i, text);
                     if (overlay != null) used.add(overlay.getFileName().toString());
                 } catch (Exception e) {
                     ctx.log("  ⚠ không vẽ được chữ script: " + e.getMessage());
@@ -541,8 +544,13 @@ public class RenderService {
      */
     public Path overlay(Project p, int index) throws Exception {
         Scene s = p.scenes.get(index);
-        String text = continued(s.narration, index == p.scenes.size() - 1);
-        if (text.isEmpty()) return null;
+        return overlay(p, index, continued(s.narration, index == p.scenes.size() - 1));
+    }
+
+    /** The narration text drawn where the scene's picture is calmest (cached PNG); null when there is no text. */
+    Path overlay(Project p, int index, String text) throws Exception {
+        Scene s = p.scenes.get(index);
+        if (text == null || text.isEmpty()) return null;
         Path assets = projects.folder(p.id, "assets");
         Path cache = projects.folder(p.id, "output").resolve("cache");
         Files.createDirectories(cache);

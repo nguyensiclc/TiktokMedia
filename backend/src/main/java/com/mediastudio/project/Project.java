@@ -65,6 +65,8 @@ public class Project {
      * gets an .srt. New projects start with voice-over; swipe-photo posts (posts list) use script mode.
      */
     public boolean scriptMode = false;
+    /** Voice-over mode: also draw each scene's narration on the picture while it is read (true = words + voice). */
+    public boolean voiceScript = true;
     /** Background music (no vocals) file inside assets/, looped under the whole video; null = none. */
     public String musicFile;
     /** Music level 0.0–1.0 relative to the voice. */
