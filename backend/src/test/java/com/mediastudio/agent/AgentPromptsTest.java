@@ -83,6 +83,7 @@ class AgentPromptsTest {
         org.junit.jupiter.api.Assertions.assertEquals(12, com.mediastudio.project.Project.sceneCap(12, true));
         org.junit.jupiter.api.Assertions.assertTrue(h.contains("EXACTLY 50") && h.contains("HISTORICAL ACCURACY")
                 && h.contains("PART 7") && h.contains("giả sử") && h.contains("the heart of the video")
+                && h.contains("BATTLE SCENES ARE THE ONE EXCEPTION") && h.contains("THE TWO COMMANDERS")
                 && h.contains("NUMBERS (very important)") && h.contains("ngày X tháng Y năm Z") && !h.contains("\"ngày 12/3/938\""));
         String a = AgentPrompts.storyboard("Bạch Đằng 938", 5, "Vietnamese", "", "9:16", List.of(), true, "history");
         org.junit.jupiter.api.Assertions.assertTrue(a.contains("HISTORICAL ACCURACY") && !a.contains("PART 1"));

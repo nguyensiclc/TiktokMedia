@@ -427,10 +427,18 @@ final class AgentPrompts {
                   - Tell ONLY what really happened according to recognised history (official chronicles such as Đại Việt
                     sử ký toàn thư, Khâm định Việt sử thông giám cương mục, school history textbooks, encyclopedias, the
                     consensus of historians). Real people, real places, real dates, real outcomes.
-                  - NEVER invent: no made-up events, battles, characters, dialogue, numbers, dates or quotes. No "giả sử",
-                    "nếu như", "có lẽ là", no alternate history, no speculation presented as fact, no dramatised scenes that
-                    did not happen. Only quote words that history actually records (e.g. a famous proclamation or oath),
-                    and say who said them.
+                  - NEVER invent the FACTS: no made-up events, battles, characters, dialogue, numbers, dates, places,
+                    outcomes or quotes. No "giả sử", "nếu như", "có lẽ là", no alternate history, no speculation presented
+                    as fact. Only quote words that history actually records (e.g. a famous proclamation or oath), and say
+                    who said them. Background, causes, circumstances, events and people follow the sources strictly.
+                  - BATTLE SCENES ARE THE ONE EXCEPTION, for the HOW of the fighting only: inside a battle that really
+                    happened, you may infer and describe the vivid, plausible details of the combat that the sources do
+                    not spell out but that fit the recorded course, the terrain, the weapons and the era: arrows raining
+                    from the ramparts, spearmen holding the line, boats ramming in the current, cavalry charging across a
+                    ford, war drums at dawn, a commander riding to the front to rally his men, a wall of shields giving
+                    way. Write them as confident narration (no "có lẽ"). The frame stays factual: who fought, where, when,
+                    the tactic, the order of events, the outcome and every number come from the sources; never add a
+                    battle, a named person, a quote or a figure, and never change who won.
                   - When sources disagree or a number is uncertain, say so honestly with "theo sử cũ", "sử chép",
                     "khoảng", "ước tính", or leave the number out. Legends (e.g. a magic sword) are only told as legend,
                     with "tương truyền", never as fact.
@@ -452,9 +460,10 @@ final class AgentPrompts {
                     2. Who the enemy was and what they wanted, in one breath (no long description of the country).
                     3. The spark that started the war and the decision to fight (a recorded proclamation or council).
                   PART 3 - THE TWO SIDES (scenes 4-6, ~9%%), with real figures:
-                    4. The commanders of both sides (name, rank, one fact that matters for the fighting).
-                    5. The forces in numbers: troops, cavalry, ships, labourers, weapons, for EACH side.
-                    6. Each side's plan and the battlefield (river, pass, fortress), with distances when known.
+                    4. OUR commander: who he or she was, rank, a recorded deed or trait that matters for this war.
+                    5. The ENEMY commander: who he was, rank, his record and why he was feared.
+                    6. The forces in numbers (troops, cavalry, ships, labourers for EACH side), the plans and the
+                       battlefield (river, pass, fortress), with distances when known.
                   PART 4 - THE BATTLES (scenes 7-28, ~65%%, the heart of the video), in strict chronological order, ONE
                   concrete military moment per scene, each with its date ("ngày X tháng Y năm Z" when recorded):
                     7-12. Opening moves: the first attacks, which forts or towns were taken or lost, how many troops took
@@ -474,6 +483,13 @@ final class AgentPrompts {
                   PART 7 - CLOSING (scene 34):
                     34. One moving closing line and a call to follow for the next episode of the history series.
                        Its picture is a calm, majestic wide shot (a monument, a river, a sunrise over the battlefield).
+
+                THE TWO COMMANDERS (very important): the war is told as a duel between the commanders of the two sides.
+                Make them stand out all through Part 4 and 5: at each turn say WHICH commander gave WHICH order or made
+                WHICH move and how the other answered (e.g. "Quách Quỳ hạ lệnh bắc cầu phao… Lý Thường Kiệt cho quân phục
+                sẵn bên bờ nam…"). The commanders appear in the picture of the key battle scenes (giving orders on a hill,
+                leading a charge, watching from a ship) and in the climax and result scenes; their fate afterwards is in
+                Part 5. Their deeds and decisions are recorded history; only the combat around them may be dramatised.
 
                 NUMBERS (very important): history videos live on concrete figures. Almost every scene of Parts 3, 4 and 5
                 gives at least one documented number: troops, cavalry, ships, labourers, killed, wounded, captured, days
@@ -569,8 +585,9 @@ final class AgentPrompts {
                     kind, heroes majestic and fearless, invaders scowling and menacing>. Mood: <peace: bright fresh tones |
                     threat: tense dusk / torchlight | battle: heroic epic, fiery dramatic light>. Framing: <shot
                     type, angle>." Add "<name> is NOT in this scene." when a recurring figure is absent. Vary framing (epic
-                    wide battle, medium shot of a council, close-up of a commander's face). Show the event the narration
-                    describes; no gore. Never ask for text, labelled maps, charts or numbers in the picture.
+                    wide battle, medium shot of a council, close-up of a commander's face). In battle scenes, show the commander
+                    named in the narration in the frame (heroic pose for ours, menacing for the enemy). Show the event the
+                    narration describes; no gore. Never ask for text, labelled maps, charts or numbers in the picture.
                 Do not run shell commands or scripts. Create the file directly with your file-writing tool. Write only
                 that file, nothing else.
                 """).formatted(topic, n, language,
