@@ -25,7 +25,7 @@ const sb = ref({ topic: '', scenes: 34, language: 'Vietnamese', style: '', chibi
 // TikTok swipe-photo post: 35 photos at most, the cover takes one. Narrated videos have no limit.
 const MAX_SLIDE_SCENES = 34
 const NICHES = [
-  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Mặc định 34 cảnh; video có giọng kể có thể dài hơn.',
+  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Video có giọng kể tối đa 18 cảnh (3 phút); list ảnh lướt tối đa 34 cảnh.',
     placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
   { id: 'story', label: 'Truyện · cổ tích', icon: 'file', hint: 'Có nhân vật xuyên suốt, cảnh mở đầu giới thiệu và cảnh cuối nêu bài học.',
     placeholder: 'VD: Sự tích cây vú sữa, giọng kể ấm áp' },
@@ -387,7 +387,7 @@ onBeforeUnmount(() => {
           <div class="row" style="margin-top:10px">
             <label class="row chk" title="Nhân vật đầu to, mắt to, thân nhỏ dễ thương (2–3 đầu)"><input v-model="sb.chibi" type="checkbox" /> Nhân vật chibi dễ thương</label>
             <label class="row chk"><input v-model="sb.append" type="checkbox" /> Thêm vào cuối (không thay thế)</label>
-            <label class="row chk" title="TikTok cho tối đa 35 ảnh mỗi bài (34 cảnh + ảnh bìa). Bỏ chọn khi làm video có giọng kể: không giới hạn số cảnh."><input v-model="sb.slides" type="checkbox" /> Đăng TikTok dạng ảnh lướt (tối đa 34 cảnh)</label>
+            <label class="row chk" title="TikTok cho tối đa 35 ảnh mỗi bài (34 cảnh + ảnh bìa). Bỏ chọn khi làm video có giọng kể: tối đa 18 cảnh, video không quá 3 phút."><input v-model="sb.slides" type="checkbox" /> Đăng TikTok dạng ảnh lướt (tối đa 34 cảnh)</label>
             <span class="grow" />
             <button class="primary" :disabled="!sb.topic" @click="run(() => api.storyboard(id, sb))"><Icon name="sparkles" /> Tạo kịch bản</button>
           </div>

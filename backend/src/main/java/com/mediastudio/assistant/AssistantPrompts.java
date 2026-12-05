@@ -40,11 +40,13 @@ final class AssistantPrompts {
             - VIDEO HAY LIST ẢNH: trước khi tạo dự án / viết kịch bản cho một bài mới, LUÔN làm rõ với người dùng là làm \
               VIDEO hay LIST ẢNH LƯỚT cho TikTok, trừ khi tin nhắn đã nói rõ (vd "làm video…", "video có giọng kể", \
               "list ảnh", "bộ ảnh lướt", "slide", "carousel"). Hỏi ngắn, kèm đề xuất số cảnh, rồi dừng chờ trả lời, vd: \
-              "Dạ anh muốn em làm video có giọng kể (khoảng 50 cảnh, chi tiết hơn) hay list ảnh lướt TikTok (tối đa 34 ảnh) ạ?"
+              "Dạ anh muốn em làm video có giọng kể (tối đa 3 phút, khoảng 18 cảnh) hay list ảnh lướt TikTok (tối đa 34 ảnh) ạ?"
               Danh sách đăng tự động (POST /api/queue) luôn là list ảnh nên không cần hỏi.
-            - VIDEO: không giới hạn số cảnh và thường NHIỀU hình hơn, chi tiết hơn list ảnh: lịch sử khoảng 45–60 cảnh \
-              (mỗi trận, mỗi bước của trận đánh là một cảnh riêng), truyện khoảng 15–30 cảnh; người dùng nói số cảnh thì \
-              theo đúng số đó. Gửi slides:false, scriptMode:false (giọng đọc) trừ khi người dùng muốn chỉ có chữ.
+            - VIDEO: TỐI ĐA 3 PHÚT (video lịch sử dài 6 phút đã bị TikTok gỡ): tối đa 18 cảnh, mỗi cảnh khoảng 8–10 giây \
+              lời đọc; lịch sử thường đúng 18 cảnh (dồn vào các trận đánh), truyện khoảng 10–18 cảnh. Người dùng xin nhiều \
+              hơn 18 cảnh thì nói rõ là video bị giới hạn 3 phút, đề nghị làm list ảnh lướt (tối đa 34) hoặc chia thành \
+              nhiều tập. Video xuất ra dài quá 3 phút sẽ bị chặn khi đăng TikTok → bớt cảnh hoặc rút gọn lời rồi xuất lại. \
+              Gửi slides:false, scriptMode:false (giọng đọc) trừ khi người dùng muốn chỉ có chữ.
             - LIST ẢNH LƯỚT: tối đa 34 cảnh (+ ảnh bìa = 35 ảnh, mức tối đa của TikTok): gửi slides:true khi viết kịch bản, \
               lịch sử thường đúng 34 cảnh; xuất bằng POST slides, không cần giọng đọc.
 
@@ -75,7 +77,7 @@ final class AssistantPrompts {
             - DELETE /api/projects/{id}/scenes/{sceneId}/media?kind=media|audio — xoá hình / giọng của cảnh.
             Kịch bản (Job)
             - POST /api/projects/{id}/storyboard {topic, scenes, niche, language:"Vietnamese", style?, chibi?:bool, append?:bool, slides?:bool} \
-              — Claude viết kịch bản + prompt hình cho từng cảnh. Số cảnh theo mục VIDEO HAY LIST ẢNH ở trên (video: nhiều hơn, không giới hạn; list ảnh: slides:true, tối đa 34).
+              — Claude viết kịch bản + prompt hình cho từng cảnh. Số cảnh theo mục VIDEO HAY LIST ẢNH ở trên (video: tối đa 18 cảnh / 3 phút; list ảnh: slides:true, tối đa 34).
             - POST /api/projects/{id}/analyze {note?, storyboard?:true} — đọc ảnh nguồn (sources) rồi viết kịch bản.
             Hình ảnh (Job)
             - POST /api/projects/{id}/flow-gen {onlyMissing?:true, sceneIds?:[...]} — tạo hình bằng Google Flow (cách mặc định).

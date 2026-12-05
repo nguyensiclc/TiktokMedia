@@ -75,10 +75,11 @@ class AgentPromptsTest {
     }
 
     @Test
-    void historyNicheHasSevenPartsRealFactsAndNoCapForVideos() {
-        // A narrated video keeps the requested count; only a swipe-photo post is capped (TikTok: 35 photos with the cover).
+    void historyNicheHasSevenPartsRealFactsAndCapsScenes() {
+        // A narrated video is capped at 18 scenes (3-minute limit); a swipe-photo post at 34 (35 photos with the cover).
         String h = AgentPrompts.storyboard("Bạch Đằng 938", 50, "Vietnamese", "", "9:16", List.of(), false, "history");
-        org.junit.jupiter.api.Assertions.assertEquals(50, com.mediastudio.project.Project.sceneCap(50, false));
+        org.junit.jupiter.api.Assertions.assertEquals(18, com.mediastudio.project.Project.sceneCap(50, false));
+        org.junit.jupiter.api.Assertions.assertEquals(15, com.mediastudio.project.Project.sceneCap(15, false));
         org.junit.jupiter.api.Assertions.assertEquals(34, com.mediastudio.project.Project.sceneCap(50, true));
         org.junit.jupiter.api.Assertions.assertEquals(12, com.mediastudio.project.Project.sceneCap(12, true));
         org.junit.jupiter.api.Assertions.assertTrue(h.contains("EXACTLY 50") && h.contains("HISTORICAL ACCURACY")

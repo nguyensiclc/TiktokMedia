@@ -191,6 +191,12 @@ public class TiktokController {
         if (blank(file)) throw new IllegalArgumentException("Chưa có video — hãy Render trước");
         Path video = projects.file(id, "output", file);
         if (!Files.exists(video)) throw new IllegalArgumentException("Không tìm thấy " + file);
+        Double length = ffmpeg.probeDuration(video);
+        if (length != null && length > Project.VIDEO_MAX_SECONDS) {
+            throw new IllegalArgumentException(String.format(Locale.ROOT,
+                    "Video dài %d phút %02d giây, vượt giới hạn %d phút khi đăng TikTok. Hãy bớt cảnh hoặc rút gọn lời rồi xuất lại.",
+                    Math.round(length) / 60, Math.round(length) % 60, Project.VIDEO_MAX_SECONDS / 60));
+        }
         if (!Boolean.TRUE.equals(body.get("consent"))) {
             throw new IllegalArgumentException("Bạn cần xác nhận đồng ý trước khi đăng");
         }

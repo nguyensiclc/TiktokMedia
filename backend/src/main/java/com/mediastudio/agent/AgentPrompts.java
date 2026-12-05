@@ -448,9 +448,9 @@ final class AgentPrompts {
                 FIXED STRUCTURE (always, for every history video, in this order). Laid out for 34 scenes; with a different
                 scene count keep all 7 parts in the same order and scale each part's share (Part 1 is ALWAYS exactly one
                 scene, Part 4 always about two thirds of the video). Spend few words on background and causes: viewers
-                come for the FIGHTING, so most of the video is the battles themselves, told step by step. With MORE than
-                34 scenes (a detailed video), put the extra scenes into Part 4: more battles and more steps of each battle
-                (troop movements, each assault, each counter-attack, named commanders, figures), never a longer intro.
+                come for the FIGHTING, so most of the video is the battles themselves, told step by step. With FEWER
+                scenes (a narrated video is at most 18 scenes, 3 minutes), shrink Parts 2, 3, 5 and 6 to about one scene
+                each, keep one closing scene, and give everything else to Part 4: only the key moments of each battle.
                   PART 1 - HOOK (scene 1 only, never more than one scene):
                     1. One short, striking opening: the most dramatic moment or number of the war ("10 vạn quân Tống bị
                        chặn đứng trước một dòng sông rộng chưa đầy 100 mét…"), with the year and who fought whom, ending
@@ -573,7 +573,8 @@ final class AgentPrompts {
                     motion, sense of momentum and courage. Epic, never gory.
 
                 For each scene:
-                  - narration: 1-3 clear sentences in the narration language (about 5-10 seconds read aloud), written to be
+                  - narration: 1-3 clear sentences in the narration language (about 5-9 seconds read aloud; a narrated
+                    video must stay under 3 minutes in total), written to be
                     spoken: simple words, no lists, no parentheses.
                 """ + WRITING_RULES + """
                     Link scenes so the story flows (cause → effect, "Nhưng…", "Ngay sau đó…").
@@ -633,7 +634,8 @@ final class AgentPrompts {
                   - Always end with: "No text, no captions, no watermarks in the image."
 
                 For each scene:
-                  - narration: the voice-over, 1-3 natural sentences in the narration language (about 6-12 seconds read aloud).
+                  - narration: the voice-over, 1-3 natural sentences in the narration language (about 6-9 seconds read aloud; a
+                    narrated video must stay under 3 minutes in total).
                 """ + WRITING_RULES + """
                   - imagePrompt (English): ONLY what is specific to this scene. Start with
                     "Characters: <names from the styleBible that appear>." and, when a styleBible character is

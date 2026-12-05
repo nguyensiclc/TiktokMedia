@@ -22,11 +22,20 @@ public class Project {
     public static final int MAX_SCENES = 34;
 
     /**
-     * Scene count the script step may write: capped at {@link #MAX_SCENES} only for a TikTok swipe-photo post;
-     * a narrated video has no limit.
+     * Longest video we post to TikTok. User rule (2026-12-05): a ~6-minute history video was taken down, so videos
+     * stay at most 3 minutes; posting a longer render is refused.
+     */
+    public static final int VIDEO_MAX_SECONDS = 180;
+
+    /** Scenes of a narrated video: about 8-10 seconds of voice each keeps it within {@link #VIDEO_MAX_SECONDS}. */
+    public static final int VIDEO_MAX_SCENES = 18;
+
+    /**
+     * Scene count the script step may write: at most {@link #MAX_SCENES} for a TikTok swipe-photo post and at most
+     * {@link #VIDEO_MAX_SCENES} for a narrated video (3-minute limit).
      */
     public static int sceneCap(int n, boolean slides) {
-        return Math.max(1, slides ? Math.min(n, MAX_SCENES) : n);
+        return Math.max(1, Math.min(n, slides ? MAX_SCENES : VIDEO_MAX_SCENES));
     }
 
     /** Art style for cute chibi characters (the "chibi" option of the script step). */

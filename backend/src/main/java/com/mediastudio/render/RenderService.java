@@ -498,6 +498,10 @@ public class RenderService {
         cleanup(tmp);
         pruneCache(cache, used);
         ctx.log(String.format(Locale.ROOT, "✔ Hoàn tất: %s (%.1fs) + phụ đề .srt", finalName, t));
+        if (t > Project.VIDEO_MAX_SECONDS) {
+            ctx.log(String.format(Locale.ROOT, "⚠ Video dài %.0f giây, vượt giới hạn %d phút: sẽ không đăng TikTok được. "
+                    + "Hãy bớt cảnh hoặc rút gọn lời rồi xuất lại.", t, Project.VIDEO_MAX_SECONDS / 60));
+        }
     }
 
     private static final int SEG_VERSION = 1;
