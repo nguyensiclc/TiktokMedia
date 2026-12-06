@@ -605,6 +605,11 @@ final class AgentPrompts {
     static final String EXPLAINER_STYLE = "hand-drawn 2D stick-figure cartoon: people are simple stick figures with a big "
             + "round white head, small dot eyes, a simple expressive mouth, a few strokes of messy hair, and thin black "
             + "line arms and legs; they wear simple clothing of their era drawn over the stick body (furs, tunics, robes). "
+            + "Each figure is one continuous stick body: a single straight torso line from the neck to the hips, the two "
+            + "leg lines start exactly at the bottom end of that torso line, directly below the head, and the arms start at "
+            + "the shoulders; clothing is drawn closed over the torso (never an open coat showing the stick torso inside) "
+            + "and the legs come straight out of the bottom of the garment, in line with the body. Hands and feet are "
+            + "simple bare line hands and feet unless the people of that era really made hand or foot coverings. "
             + "These simplified stick-figure proportions are intentional. Clean black ink outlines of even weight; "
             + "backgrounds and props drawn in the same cartoon line style with soft painted colour and gentle shading; "
             + "natural, slightly muted palette that follows the real place, season and light of each scene "
@@ -679,6 +684,11 @@ final class AgentPrompts {
                     engines, vehicles, wheels where the culture had none, no electric lights, lamps with bulbs, phones
                     or screens, no plastic, rubber, glass bottles, cans, zippers, buttons, sneakers, jeans, T-shirts,
                     jackets, sunglasses or watches, no modern houses, roads, fences, poles, wires, signs or furniture.
+                  - PREHISTORIC / STONE AGE people (cavemen, Ice Age hunters, early humans): clothing is only rough raw
+                    animal hides and furs, draped or wrapped around the body and tied with cord or sinew; bare hands and
+                    bare feet; NO gloves or mittens, NO boots or shoes, NO belts or buckles, NO buttons, NO sewn, tailored
+                    or hooded coats and parkas, no hats. Later peoples get hand or foot coverings only if they really made
+                    them (e.g. Inuit sealskin kamik boots and fur mittens), drawn in their own material and shape.
                   - Weapons only when the narration needs them, and only the era's own (a flint spear, a bone harpoon,
                     a bow); never as decoration, never anything that fires. A blade appears only as a working tool of
                     the era's material (a bone or slate snow knife, a flint scraper).
@@ -710,7 +720,10 @@ final class AgentPrompts {
                   - CHARACTERS: the host figure and any recurring figure, each with a fixed name and look.
                   - Then: "Everything in the image belongs to <era and place>: only period-accurate clothing, tools,
                     buildings and landscape; no modern objects, no guns, no steel blades, no machines, no electric
-                    lights, no plastic, no modern clothing."
+                    lights, no plastic, no modern clothing." For prehistoric people add: "Raw hides tied with cord,
+                    bare hands and bare feet: no gloves, no mittens, no boots, no shoes, no belts, no tailored coats."
+                  - For stick figures also add: "Each stick figure is one continuous body: the legs start at the bottom
+                    of the torso line, directly below the head; clothing closed over the torso."
                   - Always end with: "No text, no captions, no numbers, no labels, no watermarks in the image."
 
                 For each scene:

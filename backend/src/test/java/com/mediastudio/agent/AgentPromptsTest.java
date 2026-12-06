@@ -178,6 +178,8 @@ class AgentPromptsTest {
         assertTrue(sb.contains("PERIOD ACCURACY"));
         assertTrue(sb.contains("no guns"));
         assertTrue(sb.contains("nothing modern"));
+        assertTrue(sb.contains("NO gloves or mittens, NO boots or shoes"));
+        assertTrue(sb.contains("one continuous stick body"));
         String append = AgentPrompts.storyboard("x", 10, "Vietnamese", "", "16:9", List.of(), true, "explainer");
         assertTrue(append.contains("appended to an existing video"));
         assertFalse(append.contains("PART 1 - HOOK"));
