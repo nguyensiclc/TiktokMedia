@@ -19,4 +19,11 @@ class AssistantPromptsTest {
         assertTrue(AssistantPrompts.SYSTEM.contains("mọi dự án mặc định aspect \"9:16\""));
         assertFalse(AssistantPrompts.SYSTEM.contains("mặc định aspect \"16:9\""));
     }
+
+    @Test
+    void knowsHowToPostToYoutubeAndAsksBeforePublic() {
+        assertTrue(AssistantPrompts.SYSTEM.contains("/youtube/post"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("đăng YouTube công khai hoặc lên lịch"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("đăng PRIVATE"));
+    }
 }

@@ -57,6 +57,13 @@ public class ProjectController {
             p.styleBible = body.styleBible;
             if (body.tiktokCaption != null) p.tiktokCaption = body.tiktokCaption;
             if (body.tiktokTitle != null) p.tiktokTitle = body.tiktokTitle.strip();
+            if (body.youtubeTitle != null) p.youtubeTitle = body.youtubeTitle.replace('\n', ' ').strip();
+            if (body.youtubeDescription != null) p.youtubeDescription = body.youtubeDescription;
+            if (body.youtubeTags != null) p.youtubeTags = body.youtubeTags.replace('\n', ' ').strip();
+            if (body.youtubeThumbBig != null) p.youtubeThumbBig = body.youtubeThumbBig.strip();
+            if (body.youtubeThumbSmall != null) p.youtubeThumbSmall = body.youtubeThumbSmall.strip();
+            if (body.youtubeThumbPrompt != null) p.youtubeThumbPrompt = body.youtubeThumbPrompt.strip();
+            if ("left".equals(body.youtubeThumbSide) || "right".equals(body.youtubeThumbSide)) p.youtubeThumbSide = body.youtubeThumbSide;
             p.voice = body.voice;
             p.voiceSpeed = body.voiceSpeed;
             p.scriptMode = body.scriptMode;

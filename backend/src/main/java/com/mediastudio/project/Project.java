@@ -102,6 +102,37 @@ public class Project {
     /** Uploads to TikTok made from this project. */
     public List<TiktokPost> tiktokPosts = new ArrayList<>();
 
+    // --- YouTube (posted through YouTube Studio in the browser, see youtube/YoutubePoster) ---
+    /** Video title on YouTube (max 100 chars), written by Claude from the script and editable. */
+    public String youtubeTitle = "";
+    /** Description with chapters (timestamps computed from the scene lengths), sources and hashtags. Max 5000 chars. */
+    public String youtubeDescription = "";
+    /** Tags for YouTube's "Tags" box, comma separated (max 500 chars in total). */
+    public String youtubeTags = "";
+    /** Thumbnail (1280x720 JPG in output/), drawn with Flow and lettered by the app. */
+    public String youtubeThumbnail;
+    /** What the thumbnail picture shows (English image prompt) and its two lines of big text. */
+    public String youtubeThumbPrompt = "";
+    public String youtubeThumbBig = "";
+    public String youtubeThumbSmall = "";
+    /** Which side of the thumbnail holds the text: "left" or "right". */
+    public String youtubeThumbSide = "right";
+    /** Uploads to YouTube made from this project, newest first. */
+    public List<YoutubePost> youtubePosts = new ArrayList<>();
+
+    public static class YoutubePost {
+        /** PRIVATE | UNLISTED | PUBLIC | SCHEDULE */
+        public String visibility;
+        /** For SCHEDULE: when it goes public (Vietnam time, "yyyy-MM-dd HH:mm"). */
+        public String scheduledAt;
+        public String file;
+        /** https://youtu.be/… when YouTube Studio showed the link. */
+        public String url;
+        public String status;
+        public String message;
+        public Instant createdAt = Instant.now();
+    }
+
     /** Sounds last found in TikTok's library for this post, to listen to before posting (newest search only). */
     public List<SoundOption> soundOptions = new ArrayList<>();
     public String soundQuery;

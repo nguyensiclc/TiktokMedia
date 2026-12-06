@@ -7,6 +7,7 @@ import SceneCard from '../components/SceneCard.vue'
 import JobLog from '../components/JobLog.vue'
 import CharacterRefs from '../components/CharacterRefs.vue'
 import TiktokPublish from '../components/TiktokPublish.vue'
+import YoutubePublish from '../components/YoutubePublish.vue'
 import SourceImages from '../components/SourceImages.vue'
 import ProjectSound from '../components/ProjectSound.vue'
 import ProjectVoice from '../components/ProjectVoice.vue'
@@ -202,6 +203,8 @@ async function save() {
     project.value.canvaFolderId = fresh.canvaFolderId
     project.value.canvaDesignId = fresh.canvaDesignId
     project.value.tiktokPosts = fresh.tiktokPosts
+    project.value.youtubePosts = fresh.youtubePosts
+    project.value.youtubeThumbnail = fresh.youtubeThumbnail
     project.value.styleRefMediaId = fresh.styleRefMediaId
     project.value.styleRefSceneId = fresh.styleRefSceneId
     project.value.musicFile = fresh.musicFile
@@ -473,6 +476,9 @@ onBeforeUnmount(() => {
                      @caption="run(() => api.tiktokCaption(id))" />
 
         <TiktokPublish :project="project" @job="onJob" @error="(m) => (error = m)" @changed="changed" />
+
+        <YoutubePublish :project="project" :busy="running.some((j) => j.type.startsWith('youtube'))"
+                        @job="onJob" @error="(m) => (error = m)" @changed="changed" @reload="load" />
 
         </div>
       </section>

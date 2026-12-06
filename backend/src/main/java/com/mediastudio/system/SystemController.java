@@ -153,6 +153,18 @@ public class SystemController {
                 "hint", "Đăng nhập TikTok trong cửa sổ Chrome này, rồi ĐÓNG Chrome trước khi bấm Đăng.");
     }
 
+    @PostMapping("/system/youtube-login")
+    public Map<String, Object> youtubeLogin() throws IOException {
+        AppSettings s = settings.get();
+        Path profile = s.browserProfile();
+        Files.createDirectories(profile);
+        String chrome = findChrome(s);
+        if (chrome == null) throw new IllegalStateException("Không tìm thấy chrome.exe — điền đường dẫn trong Cài đặt");
+        new ProcessBuilder(chromeArgs(chrome, profile, "https://studio.youtube.com")).start();
+        return Map.of("profile", profile.toString(),
+                "hint", "Đăng nhập Google/YouTube (đúng kênh) trong cửa sổ Chrome này, rồi ĐÓNG Chrome trước khi bấm Đăng.");
+    }
+
     /**
      * Command line for the manual sign-in window. On macOS Playwright starts Chrome with --use-mock-keychain, so its
      * cookies are encrypted with a fixed key instead of the Keychain one: the sign-in window must use the same flag,

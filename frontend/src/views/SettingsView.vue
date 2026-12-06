@@ -247,6 +247,7 @@ onMounted(() => {
             <select v-model="s.playwrightBrowser"><option>chrome</option><option>msedge</option><option>chromium</option></select>
           </div>
           <div class="field"><label>Thư mục profile trình duyệt (trống = workspace/browser-profile)</label><input v-model="s.browserProfileDir" /></div>
+          <div class="field"><label>Tên kênh YouTube (dùng khi viết tiêu đề, mô tả, hashtag)</label><input v-model="s.youtubeChannel" placeholder="VD Xuyên Không Cùng Que" /></div>
           <div class="field"><label>Đường dẫn chrome.exe (trống = tự tìm)</label><input v-model="s.chromePath" /></div>
           <div v-if="flow" class="status">
             <div>
