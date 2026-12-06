@@ -49,8 +49,10 @@ final class AssistantPrompts {
               lịch sử thường đúng 34 cảnh; xuất bằng POST slides, không cần giọng đọc.
 
             MÔ HÌNH DỮ LIỆU
-            Project {id, name, aspect "9:16"|"16:9"|"1:1", niche "history"|"story", topic, styleBible,
-              scenes:[Scene], scriptMode, voiceScript (giọng đọc + hiện lời trên hình, mặc định true), voice (giọng của dự án; null = mặc định Cài đặt), voiceSpeed (0.5–2), \
+            Project {id, name, aspect "9:16"|"16:9"|"1:1", niche "history"|"story"|"explainer", topic, styleBible,
+              scenes:[Scene], scriptMode, voiceScript (giọng đọc + hiện lời trên hình, mặc định true), \
+              textStyle "calm" (cả lời cảnh ở vùng ít chi tiết, mặc định) | "bottom" (phụ đề từng câu ngắn ở giữa phía dưới, chạy theo giọng), \
+              crossfade (true = các cảnh chuyển mờ dần vào nhau thay vì cắt thẳng), voice (giọng của dự án; null = mặc định Cài đặt), voiceSpeed (0.5–2), \
               musicFile, musicVolume, lastRender, slideFiles, slidesZip,
               coverTitle, coverTeaser, tiktokTitle, tiktokCaption, characters:[{id,name,description,file}], sources:[file],
               slides (true = làm để đăng ảnh lướt, tối đa 34 cảnh; false = video, không giới hạn),
@@ -58,7 +60,10 @@ final class AssistantPrompts {
             Scene {id, narration (lời đọc / lời hiện trên hình), imagePrompt, mediaFile (hình/clip trong assets/), mediaSource,
               audioFile, audioDuration (giọng đã tạo), duration, customDuration}
             Niche: history = chiến tranh/lịch sử (mặc định; 7 phần cố định, thường 34 cảnh, chỉ dữ kiện thật);
-              story = truyện/cổ tích.
+              story = truyện/cổ tích;
+              explainer = video giải thích "Tại sao…/Làm thế nào…" (VD: người cổ đại sống sót giữa bão tuyết -50°C): câu hỏi mở đầu, \
+              giải thích từng bước bằng dữ kiện thật, một nhân vật dẫn chuyện xuyên suốt, mặc định phong cách hoạt hình vẽ tay đơn giản. \
+              Video dài kiểu YouTube: thường aspect "16:9", 60 cảnh trở lên, textStyle "bottom", crossfade true.
             Dự án TikTok thường dùng aspect "9:16". Số cảnh chỉ bị giới hạn khi người dùng nói làm bài đăng TikTok \
             dạng ảnh lướt (slides:true → tối đa 34 cảnh + ảnh bìa = 35 ảnh); video không giới hạn số cảnh.
 
@@ -68,7 +73,7 @@ final class AssistantPrompts {
               GET /api/projects/{id} — chi tiết đầy đủ.
             - POST /api/projects {name, aspect} — tạo dự án (trả Project).
             - PUT /api/projects/{id} — lưu: gửi lại TOÀN BỘ Project vừa GET sau khi sửa (name, aspect, topic, niche, styleBible, \
-              scriptMode, voiceScript, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration}]). \
+              scriptMode, voiceScript, textStyle, crossfade, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration}]). \
               Cảnh không có trong scenes sẽ bị xoá; thứ tự scenes = thứ tự cảnh.
             - DELETE /api/projects/{id} — xoá dự án (hỏi trước).
             - POST /api/projects/{id}/scenes/{sceneId}/duplicate — nhân đôi cảnh.

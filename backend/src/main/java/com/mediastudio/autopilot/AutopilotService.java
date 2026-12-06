@@ -60,7 +60,7 @@ public class AutopilotService {
         boolean hasScript = p.scenes.stream().anyMatch(s -> s.narration != null && !s.narration.isBlank());
         if (!hasScript) {
             String topic = p.topic == null || p.topic.isBlank() ? p.name : p.topic;
-            int n = p.queueScenes != null ? p.queueScenes : "history".equals(p.niche) ? 34 : 12;
+            int n = p.queueScenes != null ? p.queueScenes : "story".equals(p.niche) ? 12 : 34;
             step(id, ctx, "Kịch bản", () -> agent.storyboard(id, topic, n, "Vietnamese", p.queueChibi ? Project.CHIBI_STYLE : "", false, p.niche, true));
         } else {
             ctx.log("  ✔ Kịch bản: đã có");

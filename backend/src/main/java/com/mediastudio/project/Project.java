@@ -14,9 +14,10 @@ public class Project {
     public String topic = "";
     /**
      * Content niche: "history" (wars, resistance, civil wars: fixed cause → forces → events → result → meaning
-     * structure, real facts only) or "story" (tales, fables: characters + moral).
+     * structure, real facts only), "story" (tales, fables: characters + moral) or "explainer" (a "why / how" question
+     * answered step by step with real facts, e.g. how ancient people survived the cold; one recurring host figure).
      */
-    public static final java.util.Set<String> NICHES = java.util.Set.of("history", "story");
+    public static final java.util.Set<String> NICHES = java.util.Set.of("history", "story", "explainer");
 
     /** Scenes of a swipe-photo post: TikTok allows 35 photos and the cover slide takes one. */
     public static final int MAX_SCENES = 34;
@@ -67,6 +68,19 @@ public class Project {
     public boolean scriptMode = false;
     /** Voice-over mode: also draw each scene's narration on the picture while it is read (true = words + voice). */
     public boolean voiceScript = true;
+    /**
+     * How the words appear on a video: "calm" = the scene's whole narration in the picture's calmest area;
+     * "bottom" = subtitles, one short phrase at a time at the bottom centre, timed with the voice.
+     */
+    public String textStyle = "calm";
+    public static final java.util.Set<String> TEXT_STYLES = java.util.Set.of("calm", "bottom");
+    /** true = scenes melt into each other (crossfade) instead of cutting; the voice is not shifted. */
+    public boolean crossfade = false;
+
+    /** true when the words are drawn as bottom subtitles. */
+    public boolean bottomSubtitles() {
+        return "bottom".equals(textStyle);
+    }
     /** Background music (no vocals) file inside assets/, looped under the whole video; null = none. */
     public String musicFile;
     /** Music level 0.0–1.0 relative to the voice. */

@@ -61,6 +61,8 @@ public class ProjectController {
             p.voiceSpeed = body.voiceSpeed;
             p.scriptMode = body.scriptMode;
             p.voiceScript = body.voiceScript;
+            if (body.textStyle != null && Project.TEXT_STYLES.contains(body.textStyle)) p.textStyle = body.textStyle;
+            p.crossfade = body.crossfade;
             p.slides = body.slides;
             if (body.musicVolume != null) p.musicVolume = Math.max(0, Math.min(1, body.musicVolume));
             p.musicStart = body.musicStart == null ? 0.0 : Math.max(0, body.musicStart);

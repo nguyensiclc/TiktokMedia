@@ -29,14 +29,19 @@ const NICHES = [
     placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
   { id: 'story', label: 'Truyện · cổ tích', icon: 'file', hint: 'Có nhân vật xuyên suốt, cảnh mở đầu giới thiệu và cảnh cuối nêu bài học.',
     placeholder: 'VD: Sự tích cây vú sữa, giọng kể ấm áp' },
+  { id: 'explainer', label: 'Giải thích · khám phá', icon: 'flask', hint: 'Trả lời một câu hỏi "Tại sao…?", "Làm thế nào…?": mở đầu bằng câu hỏi gây tò mò, nêu vấn đề, giải thích từng bước bằng dữ kiện thật, kết lại. Một nhân vật dẫn chuyện xuyên suốt, mặc định hoạt hình vẽ tay đơn giản (để trống ô phong cách). Mặc định 60 cảnh; hợp với video 16:9, phụ đề dưới đáy và chuyển cảnh mờ.',
+    placeholder: 'VD: Tại sao người cổ đại sống sót được giữa bão tuyết -50°C?' },
 ]
+// Default scene count of each niche when it is picked.
+const NICHE_SCENES = { history: 34, story: 6, explainer: 60 }
 const HISTORY_TOPICS = ['Hai Bà Trưng khởi nghĩa', 'Ngô Quyền và trận Bạch Đằng 938', 'Lý Thường Kiệt đánh Tống', 'Kháng chiến chống Nguyên Mông lần 3', 'Khởi nghĩa Lam Sơn', 'Quang Trung đại phá quân Thanh', 'Nội chiến Trịnh – Nguyễn', 'Tây Sơn và Nguyễn Ánh']
 const niche = computed(() => NICHES.find((n) => n.id === sb.value.niche) || NICHES[0])
 // history = the fixed 7-part, 34-scene structure. The niche is saved on the project so "Phân tích" follows it too.
 vueWatch(() => sb.value.niche, (n, old) => {
   if (!old) return
-  if (n === 'history') sb.value.scenes = 34
-  else if (old === 'history' && sb.value.scenes === 34) sb.value.scenes = 6
+  // Keep a count the user typed; replace the old niche's default with the new one's.
+  if (sb.value.scenes === NICHE_SCENES[old]) sb.value.scenes = NICHE_SCENES[n] || 6
+  if (sb.value.slides && sb.value.scenes > MAX_SLIDE_SCENES) sb.value.scenes = MAX_SLIDE_SCENES
   if (project.value && project.value.niche !== n) { project.value.niche = n; changed() }
 })
 vueWatch(() => sb.value.slides, (on, old) => {
@@ -137,7 +142,7 @@ async function load() {
     sb.value.topic = sb.value.topic || project.value.topic || ''
     sb.value.niche = project.value.niche || 'history'
     sb.value.slides = !!project.value.slides
-    sb.value.scenes = sb.value.niche === 'history' ? 34 : 6
+    sb.value.scenes = Math.min(NICHE_SCENES[sb.value.niche] || 6, sb.value.slides ? MAX_SLIDE_SCENES : Infinity)
   } catch (e) {
     error.value = e.message
   }
@@ -316,6 +321,7 @@ onBeforeUnmount(() => {
         <option>16:9</option><option>9:16</option><option>1:1</option>
       </select>
       <label class="row chk"><input v-model="project.kenBurns" type="checkbox" @change="changed" /> Ken Burns</label>
+      <label class="row chk" title="Các cảnh chuyển mờ dần vào nhau thay vì cắt thẳng; giọng đọc không bị lệch"><input v-model="project.crossfade" type="checkbox" @change="changed" /> Chuyển cảnh mờ</label>
       <span class="grow" />
       <span class="save" :class="{ busy: saving }"><Icon :name="saving ? 'loader' : 'check'" :size="14" />{{ saving ? 'Đang lưu…' : 'Đã lưu tự động' }}</span>
       <button class="primary" :disabled="running.some((j) => j.type === 'render')" title="Chỉ dựng lại các cảnh đã đổi"

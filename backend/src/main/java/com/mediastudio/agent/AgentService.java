@@ -52,7 +52,7 @@ public class AgentService {
     }
 
     /**
-     * @param niche  "history" / "story"; null = keep the project's niche.
+     * @param niche  "history" / "story" / "explainer"; null = keep the project's niche.
      * @param slides true = TikTok swipe-photo post (at most 34 scenes), false = narrated video (no limit);
      *               null = keep the project's choice.
      */
@@ -189,8 +189,10 @@ public class AgentService {
             Path out = dir.resolve("storyboard.json");
             Files.deleteIfExists(out);
             boolean history = "history".equals(p.niche);
-            List<String> tools = history ? List.of("Write", "Read", "WebSearch", "WebFetch") : List.of("Write", "Read");
+            boolean explainer = "explainer".equals(p.niche);
+            List<String> tools = history || explainer ? List.of("Write", "Read", "WebSearch", "WebFetch") : List.of("Write", "Read");
             if (history) ctx.log("  Claude tra cứu sự kiện, trang phục, hình tượng nhân vật trên mạng trước khi viết");
+            if (explainer) ctx.log("  Claude tra cứu số liệu, kỹ thuật, ví dụ thật trên mạng trước khi viết");
 
             if (!p.characters.isEmpty()) ctx.log("  dùng " + p.characters.size() + " nhân vật tham chiếu");
             claude.runWriting(AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche),

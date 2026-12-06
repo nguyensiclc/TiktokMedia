@@ -134,7 +134,7 @@ public class RenderService {
                 + ":force_original_aspect_ratio=increase,crop=" + w + ":" + h + ",setsar=1", "-update", "1", "-y", src.toString()), tmp, ctx);
         String style = CoverStyles.pick(p.coverStyle, p.id, p.coverTitle, p.coverTeaser);
         BufferedImage cover = CoverStyles.render(style, ImageIO.read(src.toFile()), p.coverTitle, p.coverTeaser,
-                "history".equals(p.niche) ? "CHUYỆN LỊCH SỬ" : "TRUYỆN CỔ TÍCH", w, h);
+                "history".equals(p.niche) ? "CHUYỆN LỊCH SỬ" : "explainer".equals(p.niche) ? "BẠN CÓ BIẾT?" : "TRUYỆN CỔ TÍCH", w, h);
         writeJpg(cover, dest);
         ctx.log("▶ Trang bìa (kiểu " + style + "): " + p.coverTitle + " — " + p.coverTeaser);
         return true;
@@ -268,10 +268,13 @@ public class RenderService {
                 Use only the text above: do not search, do not run commands.
                 Write ./cover.json (overwrite) exactly as: {"title": "...", "teaser": "...", "scene": 1}
                 Write only that file.
-                """.formatted("history".equals(p.niche) ? "a true history video about a war (only real facts)" : "a folk tale / story",
+                """.formatted("history".equals(p.niche) ? "a true history video about a war (only real facts)"
+                        : "explainer".equals(p.niche) ? "an explainer answering a curious 'why / how' question (only real facts)"
+                        : "a folk tale / story",
                 p.name, p.topic == null ? "" : p.topic, script,
                 keepTitle.isEmpty() ? "" : "The title is fixed, keep it exactly: " + keepTitle,
-                "history".equals(p.niche) ? "For history, the name people know, e.g. 'Trận Bạch Đằng 938'. The teaser must stay historically true." : "");
+                "history".equals(p.niche) ? "For history, the name people know, e.g. 'Trận Bạch Đằng 938'. The teaser must stay historically true."
+                        : "explainer".equals(p.niche) ? "For an explainer, the question itself, e.g. 'Sống sót giữa bão tuyết -50°C'. The teaser must stay true." : "");
         ctx.log("▶ Claude viết tên truyện + câu gợi tò mò cho trang bìa…");
         claude.runWriting(prompt, "You write short, catchy social media cover text. Never ask questions.", dir,
                 List.of("Write"), false, "claude", null, ctx);
@@ -345,30 +348,46 @@ public class RenderService {
         Files.createDirectories(cache);
         List<String> concat = new ArrayList<>();
         List<double[]> timeline = new ArrayList<>();
+        List<Path> segs = new ArrayList<>();
+        List<Double> durs = new ArrayList<>();
         Set<String> used = new java.util.HashSet<>();
         int reused = 0, built = 0;
         double t = 0;
 
+        // Crossfade: every scene but the last gets a short extra tail that the next scene melts over; the voice
+        // track is joined separately, so it keeps its exact timing.
+        double xf = 0;
+        if (p.crossfade && p.scenes.size() > 1) {
+            double minDur = Double.MAX_VALUE;
+            for (Scene s : p.scenes) minDur = Math.min(minDur, p.sceneDuration(s, sceneAudio(p, assets, s) != null));
+            xf = Math.max(0.1, Math.min(XFADE, minDur / 3));
+            ctx.log(String.format(Locale.ROOT, "  Chuyển cảnh mờ dần %.2fs giữa các cảnh", xf));
+        }
+
         for (int i = 0; i < p.scenes.size(); i++) {
             if (ctx.cancelled()) return;
             Scene s = p.scenes.get(i);
-            Path audio = p.scriptMode || s.audioFile == null ? null : assets.resolve(s.audioFile);
-            if (audio != null && !Files.exists(audio)) audio = null;
+            Path audio = sceneAudio(p, assets, s);
             Path media = s.mediaFile == null ? null : assets.resolve(s.mediaFile);
             if (media != null && !Files.exists(media)) media = null;
 
             double dur = p.sceneDuration(s, audio != null);
+            boolean lastScene = i == p.scenes.size() - 1;
+            // Video length of the segment: the scene plus the crossfade tail (and 2 spare frames so it is never short).
+            double vdur = xf > 0 && !lastScene ? dur + xf + 2.0 / FPS : dur;
 
             // Incremental render: a scene is only rebuilt when something that shows up in it has changed.
             // Script mode: words only (with "..." to show more follows). Voice mode: the words read aloud, if wanted.
-            String text = p.scriptMode ? continued(s.narration, i == p.scenes.size() - 1)
-                    : p.voiceScript && audio != null && s.narration != null ? s.narration.trim() : "";
-            String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + w + "x" + h + "|kb=" + p.kenBurns
-                    + "|script=" + p.scriptMode + "|dur=" + String.format(Locale.ROOT, "%.3f", dur)
+            String text = sceneText(p, i, audio != null);
+            String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + SubtitleCard.VERSION + "|" + w + "x" + h
+                    + "|kb=" + p.kenBurns + "|script=" + p.scriptMode + "|ts=" + p.textStyle
+                    + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
                     + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text);
             Path cached = cache.resolve("seg-" + key + ".mp4");
             used.add(cached.getFileName().toString());
             concat.add("file '" + cached.toAbsolutePath().toString().replace('\\', '/').replace("'", "'\\''") + "'");
+            segs.add(cached);
+            durs.add(dur);
             timeline.add(new double[]{t, t + dur});
             t += dur;
             if (Files.exists(cached) && Files.size(cached) > 0) {
@@ -380,12 +399,31 @@ public class RenderService {
             String seg = String.format("seg-%03d.mp4", i);
             ctx.log(String.format(Locale.ROOT, "▶ Cảnh %d/%d (%.1fs)%s%s", i + 1, p.scenes.size(), dur,
                     media == null ? " — không có hình, dùng nền đen" : "",
-                    p.scriptMode ? " — chữ script trên hình" : audio == null ? " — không có giọng"
-                            : text.isEmpty() ? "" : " — giọng đọc + chữ trên hình"));
+                    p.scriptMode ? (p.bottomSubtitles() ? " — phụ đề dưới đáy" : " — chữ script trên hình")
+                            : audio == null ? " — không có giọng"
+                            : text.isEmpty() ? "" : p.bottomSubtitles() ? " — giọng đọc + phụ đề dưới đáy" : " — giọng đọc + chữ trên hình"));
 
-            // Script mode: draw the text where this picture is calmest (cached, shared with the editor preview).
+            // Bottom subtitles: one PNG per phrase, each shown during its share of the scene.
+            List<Path> subs = new ArrayList<>();
+            List<double[]> subTimes = List.of();
+            if (!text.isEmpty() && p.bottomSubtitles()) {
+                try {
+                    List<String> phrases = SubtitleCard.phrases(text, SubtitleCard.MAX_CHARS);
+                    subTimes = SubtitleCard.timings(phrases, dur);
+                    for (String ph : phrases) {
+                        Path png = subtitle(p, ph);
+                        used.add(png.getFileName().toString());
+                        subs.add(png);
+                    }
+                } catch (Exception e) {
+                    ctx.log("  ⚠ không vẽ được phụ đề: " + e.getMessage());
+                    subs.clear();
+                }
+            }
+
+            // Calm-area text: the scene's words where this picture is calmest (cached, shared with the editor preview).
             Path overlay = null;
-            if (!text.isEmpty()) {
+            if (!text.isEmpty() && !p.bottomSubtitles()) {
                 try {
                     overlay = overlay(p, i, text);
                     if (overlay != null) used.add(overlay.getFileName().toString());
@@ -409,7 +447,7 @@ public class RenderService {
                 a.addAll(List.of("-stream_loop", "-1", "-i", media.toString()));
                 vf = scaleFit + ",setsar=1,fps=" + FPS + ",format=yuv420p";
             } else if (zoom) {
-                int frames = (int) Math.ceil(dur * FPS) + 1;
+                int frames = (int) Math.ceil(vdur * FPS) + 1;
                 a.addAll(List.of("-i", media.toString()));
                 vf = "scale=" + (w * 2) + ":" + (h * 2) + ":force_original_aspect_ratio=increase,"
                         + "crop=" + (w * 2) + ":" + (h * 2) + ","
@@ -424,7 +462,17 @@ public class RenderService {
             if (audio != null) a.addAll(List.of("-i", audio.toString()));
             else a.addAll(List.of("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"));
 
-            if (overlay != null) {
+            if (!subs.isEmpty()) {
+                StringBuilder fc = new StringBuilder("[0:v]" + vf + "[b0];");
+                for (int k = 0; k < subs.size(); k++) {
+                    a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", subs.get(k).toString()));
+                    double[] st = subTimes.get(k);
+                    fc.append(String.format(Locale.ROOT, "[%d:v]format=rgba[s%d];[b%d][s%d]overlay=0:0:format=auto:enable='between(t,%.3f,%.3f)'[b%d];",
+                            k + 2, k, k, k, st[0], st[1] - 0.001, k + 1));
+                }
+                fc.append("[b").append(subs.size()).append("]format=yuv420p[v]");
+                a.addAll(List.of("-filter_complex", fc.toString(), "-map", "[v]", "-map", "1:a:0"));
+            } else if (overlay != null) {
                 a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", overlay.toString()));
                 double f = Math.min(0.4, dur / 4);
                 a.addAll(List.of("-filter_complex",
@@ -437,7 +485,7 @@ public class RenderService {
             }
             a.addAll(List.of(
                     "-af", "apad",
-                    "-t", String.format(Locale.ROOT, "%.3f", dur),
+                    "-t", String.format(Locale.ROOT, "%.3f", vdur),
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", String.valueOf(FPS),
                     "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
                     "-y", seg));
@@ -455,11 +503,19 @@ public class RenderService {
             ctx.log("  ⚠ không thấy file nhạc nền " + p.musicFile + ", bỏ qua");
             music = null;
         }
+        if (xf > 0) joinCrossfade(segs, durs, xf, t, tmp, ctx);
         if (music == null) {
-            ffmpeg.run(List.of("-f", "concat", "-safe", "0", "-i", "list.txt",
-                    "-c", "copy", "-movflags", "+faststart", "-y", out.resolve(finalName).toString()), tmp, ctx);
+            if (xf > 0) {
+                ffmpeg.run(List.of("-i", "joined.mp4", "-c", "copy", "-movflags", "+faststart", "-y",
+                        out.resolve(finalName).toString()), tmp, ctx);
+            } else {
+                ffmpeg.run(List.of("-f", "concat", "-safe", "0", "-i", "list.txt",
+                        "-c", "copy", "-movflags", "+faststart", "-y", out.resolve(finalName).toString()), tmp, ctx);
+            }
         } else {
-            ffmpeg.run(List.of("-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "-y", "joined.mp4"), tmp, ctx);
+            if (xf <= 0) {
+                ffmpeg.run(List.of("-f", "concat", "-safe", "0", "-i", "list.txt", "-c", "copy", "-y", "joined.mp4"), tmp, ctx);
+            }
             // Cut the part before the chosen start first, so looping repeats only the kept part.
             double start = p.musicStart == null ? 0 : p.musicStart;
             if (start > 0.05) {
@@ -493,7 +549,7 @@ public class RenderService {
                     "-movflags", "+faststart", "-y", out.resolve(finalName).toString()), tmp, ctx);
         }
 
-        Files.writeString(out.resolve("video-" + stamp + ".srt"), srt(p.scenes, timeline), StandardCharsets.UTF_8);
+        Files.writeString(out.resolve("video-" + stamp + ".srt"), srt(p, timeline), StandardCharsets.UTF_8);
         projects.mutate(projectId, pr -> pr.lastRender = finalName);
         cleanup(tmp);
         pruneCache(cache, used);
@@ -501,6 +557,102 @@ public class RenderService {
     }
 
     private static final int SEG_VERSION = 1;
+
+    /** Longest crossfade between two scenes, in seconds (shorter when a scene is very short). */
+    static final double XFADE = 0.5;
+
+    /** How many segments one ffmpeg run melts together (keeps the number of open files low on long videos). */
+    private static final int XFADE_BATCH = 24;
+
+    /** The scene's voice file, or null in script mode / when it has none or the file is gone. */
+    private static Path sceneAudio(Project p, Path assets, Scene s) {
+        if (p.scriptMode || s.audioFile == null) return null;
+        Path a = assets.resolve(s.audioFile);
+        return Files.exists(a) ? a : null;
+    }
+
+    /**
+     * The words shown on scene i: script mode always (calm text gets "..." when more follows, subtitles do not);
+     * voice mode only when "show the words" is on and the scene has a voice.
+     */
+    static String sceneText(Project p, int i, boolean hasAudio) {
+        Scene s = p.scenes.get(i);
+        if (p.scriptMode) {
+            return p.bottomSubtitles() ? (s.narration == null ? "" : s.narration.trim())
+                    : continued(s.narration, i == p.scenes.size() - 1);
+        }
+        return p.voiceScript && hasAudio && s.narration != null ? s.narration.trim() : "";
+    }
+
+    /**
+     * Joins the segments with crossfades into tmp/joined.mp4. Scene k starts melting in exactly when its voice
+     * starts (the sum of the earlier scenes' lengths), over the previous segment's extra tail. The audio is cut from
+     * each segment at the scene's exact length and joined as PCM, so the voice timing never drifts.
+     */
+    private void joinCrossfade(List<Path> segs, List<Double> durs, double xf, double total, Path tmp, JobContext ctx) throws Exception {
+        ctx.log("▶ Ghép " + segs.size() + " cảnh với chuyển cảnh mờ dần");
+        // 1. Audio: each scene's first <dur> seconds, joined sample-exact.
+        List<String> alist = new ArrayList<>();
+        for (int i = 0; i < segs.size(); i++) {
+            String wav = String.format("a-%04d.wav", i);
+            ffmpeg.runQuiet(List.of("-i", segs.get(i).toString(), "-vn", "-af", "apad", "-t", String.format(Locale.ROOT, "%.6f", durs.get(i)),
+                    "-c:a", "pcm_s16le", "-ar", "44100", "-ac", "2", "-y", wav), tmp);
+            alist.add("file '" + wav + "'");
+        }
+        Files.write(tmp.resolve("alist.txt"), alist, StandardCharsets.UTF_8);
+        ffmpeg.run(List.of("-f", "concat", "-safe", "0", "-i", "alist.txt", "-c", "copy", "-y", "voice.wav"), tmp, ctx);
+
+        // 2. Video: melt in batches, then melt the batches (same rule one level up).
+        List<Path> batches = new ArrayList<>();
+        List<Double> batchDurs = new ArrayList<>();
+        for (int b = 0; b * XFADE_BATCH < segs.size(); b++) {
+            int from = b * XFADE_BATCH, to = Math.min(segs.size(), from + XFADE_BATCH);
+            Path outB = tmp.resolve(String.format("vb-%03d.mp4", b));
+            xfadeChain(segs.subList(from, to), durs.subList(from, to), xf, outB, tmp, ctx);
+            batches.add(outB);
+            double sum = 0;
+            for (int i = from; i < to; i++) sum += durs.get(i);
+            batchDurs.add(sum);
+        }
+        Path video = tmp.resolve("video-xf.mp4");
+        if (batches.size() == 1) {
+            Files.move(batches.get(0), video, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } else {
+            xfadeChain(batches, batchDurs, xf, video, tmp, ctx);
+        }
+
+        // 3. Picture + voice.
+        ffmpeg.run(List.of("-i", video.toString(), "-i", "voice.wav", "-map", "0:v:0", "-map", "1:a:0",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
+                "-t", String.format(Locale.ROOT, "%.3f", total), "-y", "joined.mp4"), tmp, ctx);
+    }
+
+    /**
+     * Melts inputs one into the next with ffmpeg's xfade: input k starts at the sum of the earlier inputs' nominal
+     * lengths (durs), overlapping xf seconds of the previous input's tail. Video only.
+     */
+    private void xfadeChain(List<Path> inputs, List<Double> durs, double xf, Path out, Path tmp, JobContext ctx) throws Exception {
+        List<String> a = new ArrayList<>();
+        StringBuilder fc = new StringBuilder();
+        for (int k = 0; k < inputs.size(); k++) {
+            a.addAll(List.of("-i", inputs.get(k).toString()));
+            fc.append(String.format(Locale.ROOT, "[%d:v]settb=AVTB,fps=%d,format=yuv420p,setsar=1[i%d];", k, FPS, k));
+        }
+        String prev = "i0";
+        double offset = 0;
+        for (int k = 1; k < inputs.size(); k++) {
+            offset += durs.get(k - 1);
+            String o = k == inputs.size() - 1 ? "v" : "x" + k;
+            fc.append(String.format(Locale.ROOT, "[%s][i%d]xfade=transition=fade:duration=%.3f:offset=%.3f[%s];",
+                    prev, k, xf, offset, o));
+            prev = o;
+        }
+        String graph = inputs.size() == 1 ? fc + "[i0]null[v]" : fc.substring(0, fc.length() - 1);
+        a.addAll(List.of("-filter_complex", graph, "-map", "[v]", "-an",
+                "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", String.valueOf(FPS),
+                "-y", out.toString()));
+        ffmpeg.run(a, tmp, ctx);
+    }
 
     /** Fingerprint of a file (name, size, modified time) for cache keys; "none" for a missing file. */
     private static String fp(Path f) {
@@ -544,7 +696,22 @@ public class RenderService {
      */
     public Path overlay(Project p, int index) throws Exception {
         Scene s = p.scenes.get(index);
+        if (p.bottomSubtitles()) {
+            // Editor preview of bottom subtitles: the scene's first phrase.
+            List<String> ph = SubtitleCard.phrases(s.narration, SubtitleCard.MAX_CHARS);
+            return ph.isEmpty() ? null : subtitle(p, ph.get(0));
+        }
         return overlay(p, index, continued(s.narration, index == p.scenes.size() - 1));
+    }
+
+    /** One bottom-subtitle phrase as a transparent PNG the size of the video (cached). */
+    Path subtitle(Project p, String phrase) throws Exception {
+        Path cache = projects.folder(p.id, "output").resolve("cache");
+        Files.createDirectories(cache);
+        int w = p.width(), h = p.height();
+        Path png = cache.resolve("ov-sub-" + sha("sub|" + SubtitleCard.VERSION + "|" + w + "x" + h + "|" + phrase) + ".png");
+        if (!Files.exists(png)) SubtitleCard.render(phrase, w, h, png);
+        return png;
     }
 
     /** The narration text drawn where the scene's picture is calmest (cached PNG); null when there is no text. */
@@ -584,14 +751,27 @@ public class RenderService {
         throw new IllegalArgumentException("Scene not found: " + sceneId);
     }
 
-    private static String srt(List<Scene> scenes, List<double[]> timeline) {
+    /** Subtitle file: one entry per scene, or one per phrase (same timing as on screen) with bottom subtitles. */
+    static String srt(Project p, List<double[]> timeline) {
+        List<Scene> scenes = p.scenes;
         StringBuilder sb = new StringBuilder();
         int n = 1;
         for (int i = 0; i < scenes.size(); i++) {
             String text = scenes.get(i).narration == null ? "" : scenes.get(i).narration.trim();
             if (text.isEmpty()) continue;
+            double start = timeline.get(i)[0], end = timeline.get(i)[1];
+            if (p.bottomSubtitles()) {
+                List<String> ph = SubtitleCard.phrases(text, SubtitleCard.MAX_CHARS);
+                List<double[]> tm = SubtitleCard.timings(ph, end - start);
+                for (int k = 0; k < ph.size(); k++) {
+                    sb.append(n++).append('\n')
+                            .append(ts(start + tm.get(k)[0])).append(" --> ").append(ts(start + tm.get(k)[1])).append('\n')
+                            .append(ph.get(k)).append("\n\n");
+                }
+                continue;
+            }
             sb.append(n++).append('\n')
-                    .append(ts(timeline.get(i)[0])).append(" --> ").append(ts(timeline.get(i)[1])).append('\n')
+                    .append(ts(start)).append(" --> ").append(ts(end)).append('\n')
                     .append(text).append("\n\n");
         }
         return sb.toString();

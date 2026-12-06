@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentPromptsTest {
 
@@ -159,5 +161,19 @@ class AgentPromptsTest {
         org.junit.jupiter.api.Assertions.assertFalse(RefPhotoService.pageShows(html,
                 "https://upload.wikimedia.org/wikipedia/commons/1/11/Some_other_photo_1954.jpg"));
         org.junit.jupiter.api.Assertions.assertFalse(RefPhotoService.pageShows("<img src=\"/1.jpg\">", "https://vnexpress.net/1.jpg"));
+    }
+
+    @Test
+    void explainerNicheHasItsOwnStructureAndDoodleStyle() {
+        String sb = AgentPrompts.storyboard("Tại sao người cổ đại sống sót giữa bão tuyết -50°C?", 60, "Vietnamese", "",
+                "16:9", List.of(), false, "explainer");
+        assertTrue(sb.contains("EXPLAINER"));
+        assertTrue(sb.contains("EXACTLY 60"));
+        assertTrue(sb.contains(AgentPrompts.EXPLAINER_STYLE));
+        assertTrue(sb.contains("\"characters\""));
+        assertFalse(sb.contains("about a war"));
+        String append = AgentPrompts.storyboard("x", 10, "Vietnamese", "", "16:9", List.of(), true, "explainer");
+        assertTrue(append.contains("appended to an existing video"));
+        assertFalse(append.contains("PART 1 - HOOK"));
     }
 }
