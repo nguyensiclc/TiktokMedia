@@ -598,10 +598,19 @@ final class AgentPrompts {
                 aspect);
     }
 
-    /** Default art style of an explainer when the user gives none: a simple hand-drawn doodle cartoon. */
-    static final String EXPLAINER_STYLE = "simple hand-drawn 2D doodle cartoon, clean black ink outlines of even weight, "
-            + "flat soft colours with light shading, expressive simple characters with round heads and dot eyes, "
-            + "uncluttered backgrounds with only the props that matter, warm friendly educational look";
+    /**
+     * Default art style of an explainer when the user gives none: stick-figure people in a hand-drawn cartoon world,
+     * the look of popular "how did people live back then" YouTube explainers.
+     */
+    static final String EXPLAINER_STYLE = "hand-drawn 2D stick-figure cartoon: people are simple stick figures with a big "
+            + "round white head, small dot eyes, a simple expressive mouth, a few strokes of messy hair, and thin black "
+            + "line arms and legs; they wear simple clothing of their era drawn over the stick body (furs, tunics, robes). "
+            + "These simplified stick-figure proportions are intentional. Clean black ink outlines of even weight; "
+            + "backgrounds and props drawn in the same cartoon line style with soft painted colour and gentle shading; "
+            + "natural, slightly muted palette that follows the real place, season and light of each scene "
+            + "(snowy blues and whites, desert ochres, forest greens, warm firelight); uncluttered compositions with "
+            + "only the props that matter; friendly, curious, lightly humorous educational look; every object, garment and "
+            + "building is strictly period-accurate for the era of the scene, nothing modern";
 
     /** Default scene count of an explainer video (about 7-9 minutes read aloud). */
     static final int EXPLAINER_SCENES = 60;
@@ -653,6 +662,30 @@ final class AgentPrompts {
                     through what the narration explains: building, trying, failing, succeeding. Other people appear
                     when the story needs them. Give the host a fixed name or role and a fixed look in styleBible.
 
+                PEOPLE AND PLACE (follow the topic, not this channel's country):
+                  - Draw the real people, clothing, tools, dwellings, landscape and climate of the culture and era the
+                    topic is about (e.g. Inuit in the Arctic, Stone Age hunters, ancient Egyptians, Vikings, medieval
+                    European peasants, Mongol herders). Do NOT give them a Vietnamese look, Vietnamese clothing,
+                    Vietnamese buildings or a red-and-yellow palette unless the topic is about Vietnam.
+                  - When the topic names no people (e.g. "người cổ đại"), pick the real culture that best answers the
+                    question and say which one in the narration.
+                  - Colours come from the real place and season of each scene, not from any flag or national theme.
+
+                PERIOD ACCURACY (absolute rule for ancient / old-time topics, never break it):
+                  - Every object, garment, tool, weapon, building, vehicle, animal and landscape in every picture must
+                    really exist in that people's place and era, made of the materials they really had (stone, bone,
+                    wood, antler, hide, fur, sinew, clay, reed, and metal only once that culture worked metal).
+                  - NOTHING MODERN, ever: no guns or firearms, no modern knives, swords or steel blades, no machines,
+                    engines, vehicles, wheels where the culture had none, no electric lights, lamps with bulbs, phones
+                    or screens, no plastic, rubber, glass bottles, cans, zippers, buttons, sneakers, jeans, T-shirts,
+                    jackets, sunglasses or watches, no modern houses, roads, fences, poles, wires, signs or furniture.
+                  - Weapons only when the narration needs them, and only the era's own (a flint spear, a bone harpoon,
+                    a bow); never as decoration, never anything that fires. A blade appears only as a working tool of
+                    the era's material (a bone or slate snow knife, a flint scraper).
+                  - In every imagePrompt name the era-correct materials of the props that appear ("a caribou-antler
+                    snow knife", "a soapstone seal-oil lamp"), never a bare word like "knife", "lamp" or "jacket" that
+                    the image model may draw as a modern object.
+
                 RESEARCH FIRST (3 to 6 WebSearch / WebFetch calls): check the key facts and collect real numbers,
                 techniques and examples (peoples, places, periods, temperatures, sizes, durations). Prefer
                 encyclopedias, museums, universities and reputable science or history sites.
@@ -670,9 +703,14 @@ final class AgentPrompts {
                 reference portrait of each one from this text.
 
                 styleBible (English, 80-200 words) is prepended to every image prompt, so it must be self-contained:
-                  - STYLE: the one art style for the whole video, taken from "Visual style" above.
-                  - ERA AND PLACE: the real clothing, tools, dwellings and landscape of the people in the topic.
+                  - STYLE: the one art style for the whole video, taken from "Visual style" above, copied in full (for
+                    stick figures keep every detail: round head, dot eyes, thin line limbs, clothing drawn over the body).
+                  - ERA AND PLACE: the real clothing, tools, dwellings and landscape of the people in the topic,
+                    with their materials.
                   - CHARACTERS: the host figure and any recurring figure, each with a fixed name and look.
+                  - Then: "Everything in the image belongs to <era and place>: only period-accurate clothing, tools,
+                    buildings and landscape; no modern objects, no guns, no steel blades, no machines, no electric
+                    lights, no plastic, no modern clothing."
                   - Always end with: "No text, no captions, no numbers, no labels, no watermarks in the image."
 
                 For each scene:

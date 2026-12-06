@@ -172,6 +172,12 @@ class AgentPromptsTest {
         assertTrue(sb.contains(AgentPrompts.EXPLAINER_STYLE));
         assertTrue(sb.contains("\"characters\""));
         assertFalse(sb.contains("about a war"));
+        assertTrue(sb.contains("stick-figure"));
+        assertTrue(sb.contains("Do NOT give them a Vietnamese look"));
+        assertFalse(sb.contains("VIETNAMESE LOOK"));
+        assertTrue(sb.contains("PERIOD ACCURACY"));
+        assertTrue(sb.contains("no guns"));
+        assertTrue(sb.contains("nothing modern"));
         String append = AgentPrompts.storyboard("x", 10, "Vietnamese", "", "16:9", List.of(), true, "explainer");
         assertTrue(append.contains("appended to an existing video"));
         assertFalse(append.contains("PART 1 - HOOK"));

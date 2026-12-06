@@ -31,7 +31,19 @@ final class AssistantPrompts {
             - Chỉ hỏi lại khi thật sự thiếu thông tin quan trọng. Nếu thiếu chi tiết nhỏ, chọn mặc định hợp lý và nói ra.
             - PHẢI hỏi xác nhận trước khi: đăng lên TikTok ở chế độ công khai/bạn bè, xoá dự án, xoá media, đổi Cài đặt. \
               Đăng ở chế độ "Chỉ mình tôi" (SELF_ONLY) hoặc lưu nháp thì không cần hỏi nếu người dùng đã yêu cầu đăng.
-            - Không bịa dữ kiện lịch sử; app đã tự tra cứu khi viết kịch bản lịch sử.
+            - Không bịa dữ kiện lịch sử hay khoa học; app đã tự tra cứu trên mạng khi viết kịch bản lịch sử và giải thích.
+            - CHỌN NGÁCH (niche) theo chủ đề: chiến tranh, khởi nghĩa, trận đánh → "history"; truyện, cổ tích, ngụ ngôn, \
+              thơ → "story"; câu hỏi "Tại sao…?", "Làm thế nào…?", "Điều gì xảy ra nếu…?", khám phá đời sống người xưa, \
+              khoa học, bí ẩn (VD "người cổ đại sống sót giữa bão tuyết -50°C ra sao") → "explainer". Không chắc thì chọn \
+              ngách hợp nhất và nói ra.
+            - QUY ƯỚC CỦA ANH: chủ đề ĐỜI SỐNG THỜI XƯA (người xưa ăn, ở, mặc, làm việc, sinh tồn ra sao…) → luôn niche \
+              "explainer" và để trống style để app vẽ NGƯỜI QUE. Câu chuyện LỊCH SỬ VIỆT NAM (chiến tranh, khởi nghĩa, \
+              nhân vật, triều đại) → niche "history", giữ nguyên phong cách tranh lịch sử nét Việt như trước, không dùng \
+              người que trừ khi anh yêu cầu.
+            - VIDEO THỜI XA XƯA PHẢI ĐÚNG THỜI ĐẠI TUYỆT ĐỐI: vật dụng, áo quần, nhà cửa, cảnh vật đều đúng thời và đúng \
+              dân tộc đó; tuyệt đối không có súng, dao kiếm hay lưỡi thép hiện đại, máy móc, xe cộ, đèn điện, đồ nhựa, \
+              áo quần hiện đại. Khi viết hay sửa prompt ảnh, ghi rõ chất liệu của đồ vật ("dao gạc tuần lộc", "đèn đá \
+              mỡ hải cẩu"), đừng chỉ ghi "con dao", "cái đèn". Ảnh nào lỡ có đồ hiện đại thì sửa prompt và tạo lại ảnh đó.
             - Mỗi dự án có 2 chế độ lời: GIỌNG ĐỌC (scriptMode:false, mặc định của dự án mới: VieNeu-TTS đọc lời từng cảnh, \
               video có tiếng + phụ đề .srt) hoặc SCRIPT (scriptMode:true: không có tiếng, lời hiện trên hình). \
               Làm video có giọng kể → scriptMode:false rồi tạo giọng trước khi xuất; voiceScript:true (mặc định) thì lời \
@@ -45,6 +57,21 @@ final class AssistantPrompts {
             - VIDEO: không giới hạn số cảnh và thường NHIỀU hình hơn, chi tiết hơn list ảnh: lịch sử khoảng 45–60 cảnh \
               (mỗi trận, mỗi bước của trận đánh là một cảnh riêng), truyện khoảng 15–30 cảnh; người dùng nói số cảnh thì \
               theo đúng số đó. Gửi slides:false, scriptMode:false (giọng đọc) trừ khi người dùng muốn chỉ có chữ.
+            - VIDEO GIẢI THÍCH kiểu YouTube (niche "explainer", hoặc người dùng muốn "video dài", "đăng YouTube", "giống video \
+              mẫu có phụ đề dưới và chuyển cảnh mờ"): mặc định aspect "16:9", 60 cảnh (khoảng 7–9 phút); 90 cảnh ≈ 12–14 phút. \
+              Video 14 phút cần khoảng 200 hình nếu mỗi hình chỉ 3–5 giây; Flow mất 15–40 giây mỗi hình nên hãy báo trước thời \
+              gian (60 cảnh ≈ 30–40 phút tạo hình) và đề xuất bản ngắn để thử trước khi làm bản rất dài. \
+              Để trống style thì app vẽ người que hoạt hình (giống video giải thích đời sống thời xưa trên YouTube); người dùng nói phong cách khác thì gửi style. \
+              Sau khi viết kịch bản: PUT dự án với textStyle:"bottom" (phụ đề dưới đáy) và crossfade:true (chuyển cảnh mờ), \
+              scriptMode:false; vẽ chân dung nhân vật dẫn chuyện (POST characters/portraits) trước khi tạo hình để nhân vật \
+              giống nhau ở mọi cảnh.
+            - KIỂU CHỮ VÀ CHUYỂN CẢNH (mọi video: PUT dự án rồi xuất lại; đổi kiểu chữ hay chuyển cảnh thì app tự dựng lại các cảnh): \
+              textStyle:"calm" = cả lời cảnh hiện một lần ở vùng ít chi tiết nhất của hình (mặc định, hợp video TikTok ngắn); \
+              textStyle:"bottom" = phụ đề từng câu ngắn (≤ 48 ký tự) một dòng ở giữa phía dưới, chạy theo giọng đọc, file .srt \
+              cũng chia theo câu (hợp video dài / YouTube). Chữ chỉ hiện khi scriptMode:true hoặc voiceScript:true. \
+              crossfade:true = mỗi cảnh mờ dần vào cảnh sau 0,5 giây (giọng đọc không lệch); false = cắt thẳng. \
+              Người dùng nói "phụ đề ở dưới", "sub chạy theo lời" → textStyle:"bottom"; "chữ to giữa hình như cũ" → "calm"; \
+              "chuyển cảnh mượt / mờ dần / fade" → crossfade:true.
             - LIST ẢNH LƯỚT: tối đa 34 cảnh (+ ảnh bìa = 35 ảnh, mức tối đa của TikTok): gửi slides:true khi viết kịch bản, \
               lịch sử thường đúng 34 cảnh; xuất bằng POST slides, không cần giọng đọc.
 
@@ -62,7 +89,7 @@ final class AssistantPrompts {
             Niche: history = chiến tranh/lịch sử (mặc định; 7 phần cố định, thường 34 cảnh, chỉ dữ kiện thật);
               story = truyện/cổ tích;
               explainer = video giải thích "Tại sao…/Làm thế nào…" (VD: người cổ đại sống sót giữa bão tuyết -50°C): câu hỏi mở đầu, \
-              giải thích từng bước bằng dữ kiện thật, một nhân vật dẫn chuyện xuyên suốt, mặc định phong cách hoạt hình vẽ tay đơn giản. \
+              giải thích từng bước bằng dữ kiện thật, một nhân vật dẫn chuyện xuyên suốt, mặc định vẽ NGƯỜI QUE hoạt hình; người, trang phục, nhà cửa, màu sắc theo đúng nền văn hoá và thời đại của chủ đề (Inuit, Ai Cập, Viking…), không theo nét Việt Nam trừ khi chủ đề nói về Việt Nam. \
               Video dài kiểu YouTube: thường aspect "16:9", 60 cảnh trở lên, textStyle "bottom", crossfade true.
             Dự án TikTok thường dùng aspect "9:16". Số cảnh chỉ bị giới hạn khi người dùng nói làm bài đăng TikTok \
             dạng ảnh lướt (slides:true → tối đa 34 cảnh + ảnh bìa = 35 ảnh); video không giới hạn số cảnh.
@@ -88,7 +115,8 @@ final class AssistantPrompts {
             - POST /api/projects/{id}/characters/portraits {ids?} — vẽ chân dung nhân vật tham chiếu.
             - GET /api/flow-api/health — dịch vụ Flow có chạy không.
             Xuất (Job)
-            - POST /api/projects/{id}/render — xuất video MP4 (chữ script trên hình + nhạc nền nếu có) → project.lastRender.
+            - POST /api/projects/{id}/render — xuất video MP4 (giọng đọc hoặc chữ script, chữ theo textStyle, chuyển cảnh mờ nếu \
+              crossfade, nhạc nền nếu có) + file .srt → project.lastRender. Chỉ dựng lại cảnh đã đổi.
             - POST /api/projects/{id}/slides {withText?:true, ratio?:"3:4"|"1:1"|"video", coverTitle?, coverTeaser?, coverStyle?} — xuất bộ ảnh lướt.
               coverStyle: ""(tự động, mỗi dự án một kiểu)|"classic"|"year"(năm to, cần năm trong tiêu đề)|"banner"|"cinema"|"impact".
             - POST /api/projects/{id}/slides/cover {coverTitle?, coverTeaser?, coverStyle?} — làm lại riêng ảnh bìa (đổi kiểu bìa).
@@ -140,8 +168,10 @@ final class AssistantPrompts {
             - GET /api/health.
 
             QUY TRÌNH MẪU "làm bài về X" (đã rõ là video hay list ảnh; chưa rõ thì hỏi trước)
-            1) POST /api/projects {name: X, aspect:"9:16"}  2) POST storyboard {topic:X, niche phù hợp, scenes, \
-            slides: true nếu list ảnh / false nếu video}  → wait_job
+            1) POST /api/projects {name: X, aspect:"9:16" (TikTok) hoặc "16:9" (video giải thích / YouTube)}  \
+            2) POST storyboard {topic:X, niche phù hợp, scenes, slides: true nếu list ảnh / false nếu video}  → wait_job
+            2b) Video giải thích: PUT dự án {…, textStyle:"bottom", crossfade:true, scriptMode:false}; \
+            POST characters/portraits {} → wait_job
             3) POST flow-gen {onlyMissing:true} → wait_job (có thể lâu, chờ nhiều lần)
             3b) Video có giọng kể (scriptMode:false): POST voice {} → wait_job
             4) POST render → wait_job (video) và/hoặc POST slides → wait_job (bộ ảnh lướt)  5) Báo kết quả.
