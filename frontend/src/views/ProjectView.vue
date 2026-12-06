@@ -29,7 +29,7 @@ const NICHES = [
     placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
   { id: 'story', label: 'Truyện · cổ tích', icon: 'file', hint: 'Có nhân vật xuyên suốt, cảnh mở đầu giới thiệu và cảnh cuối nêu bài học.',
     placeholder: 'VD: Sự tích cây vú sữa, giọng kể ấm áp' },
-  { id: 'explainer', label: 'Giải thích · khám phá', icon: 'flask', hint: 'Dùng cho chủ đề đời sống thời xưa và các câu hỏi khám phá. Trả lời một câu hỏi "Tại sao…?", "Làm thế nào…?": mở đầu bằng câu hỏi gây tò mò, nêu vấn đề, giải thích từng bước bằng dữ kiện thật, kết lại. Một nhân vật dẫn chuyện xuyên suốt. Để trống ô phong cách thì vẽ người que hoạt hình, màu theo đúng nơi và thời đại của chủ đề (không theo màu sắc Việt Nam). Mặc định 60 cảnh; hợp với video 16:9, phụ đề dưới đáy và chuyển cảnh mờ.',
+  { id: 'explainer', label: 'Giải thích · khám phá', icon: 'flask', hint: 'Dùng cho chủ đề đời sống thời xưa và các câu hỏi khám phá. Trả lời một câu hỏi "Tại sao…?", "Làm thế nào…?": mở đầu bằng câu hỏi gây tò mò, nêu vấn đề, giải thích từng bước bằng dữ kiện thật, kết lại. Một nhân vật dẫn chuyện xuyên suốt. Để trống ô phong cách thì vẽ người que hoạt hình, màu theo đúng nơi và thời đại của chủ đề (nét Việt Nam chỉ khi chủ đề nói về người Việt). Mặc định 60 cảnh; hợp với video 9:16, phụ đề dưới đáy và chuyển cảnh mờ.',
     placeholder: 'VD: Tại sao người cổ đại sống sót được giữa bão tuyết -50°C?' },
 ]
 // Default scene count of each niche when it is picked.

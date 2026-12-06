@@ -1,0 +1,22 @@
+package com.mediastudio.assistant;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AssistantPromptsTest {
+
+    @Test
+    void asksForAPlanBeforeMakingAnything() {
+        assertTrue(AssistantPrompts.SYSTEM.contains("LẬP KẾ HOẠCH TRƯỚC, ANH DUYỆT MỚI LÀM"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("chỉ chạy SAU KHI anh đã duyệt kế hoạch"));
+    }
+
+    @Test
+    void oldTimeLifeIsAlwaysStickFiguresAndVideosAreVertical() {
+        assertTrue(AssistantPrompts.SYSTEM.contains("NGƯỜI VIỆT xưa"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("mọi dự án mặc định aspect \"9:16\""));
+        assertFalse(AssistantPrompts.SYSTEM.contains("mặc định aspect \"16:9\""));
+    }
+}
