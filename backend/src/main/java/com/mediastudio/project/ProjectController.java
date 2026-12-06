@@ -73,6 +73,7 @@ public class ProjectController {
             p.slides = body.slides;
             if (body.musicVolume != null) p.musicVolume = Math.max(0, Math.min(1, body.musicVolume));
             p.musicStart = body.musicStart == null ? 0.0 : Math.max(0, body.musicStart);
+            if (body.sfxVolume != null) p.sfxVolume = Math.max(0, Math.min(1, body.sfxVolume));
             Map<String, Scene> server = new java.util.HashMap<>();
             for (Scene s : p.scenes) server.put(s.id, s);
             List<Scene> next = new java.util.ArrayList<>();
@@ -83,6 +84,7 @@ public class ProjectController {
                 s.imagePrompt = in.imagePrompt;
                 s.duration = in.duration;
                 s.customDuration = in.customDuration;
+                if (in.sfx != null) s.sfx = com.mediastudio.render.SfxLibrary.clean(in.sfx);
                 next.add(s);
             }
             p.scenes = next;

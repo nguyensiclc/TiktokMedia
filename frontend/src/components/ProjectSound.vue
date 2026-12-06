@@ -20,6 +20,12 @@ function setVolume(e) {
   emit('changed')
 }
 
+const sfxVolume = computed(() => props.project.sfxVolume ?? 0.35)
+function setSfxVolume(e) {
+  props.project.sfxVolume = Number(e.target.value)
+  emit('changed')
+}
+
 const player = ref(null)
 const start = computed(() => props.project.musicStart || 0)
 
@@ -131,6 +137,12 @@ async function remove() {
       <label>Âm lượng nhạc: <strong>{{ Math.round(volume * 100) }}%</strong>
         <span v-if="!project.scriptMode" class="muted small">(tự nhỏ lại khi có giọng đọc)</span></label>
       <input type="range" min="0" max="1" step="0.05" :value="volume" @input="setVolume" />
+    </div>
+    <div class="field" style="margin-top:12px">
+      <label>Tiếng hiệu ứng (kiếm chém, ngựa phi, trống trận… theo từng cảnh):
+        <strong>{{ sfxVolume > 0 ? Math.round(sfxVolume * 100) + '%' : 'tắt' }}</strong>
+        <span class="muted small">— tự nhỏ lại khi có giọng đọc; chọn tiếng ở từng cảnh, file âm thanh trong Cài đặt → Tiếng hiệu ứng</span></label>
+      <input type="range" min="0" max="1" step="0.05" :value="sfxVolume" @input="setSfxVolume" />
     </div>
   </div>
 </template>

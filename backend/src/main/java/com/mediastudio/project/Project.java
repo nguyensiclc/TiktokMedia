@@ -28,8 +28,17 @@ public class Project {
      */
     public static final int VIDEO_MAX_SECONDS = 180;
 
-    /** Scenes of a narrated video: about 8-10 seconds of voice each keeps it within {@link #VIDEO_MAX_SECONDS}. */
+    /**
+     * Length a narrated history video aims for (user rule 2026-12-06): about 160 seconds, leaving room under
+     * {@link #VIDEO_MAX_SECONDS}. A war that needs more is told as a series of parts, never cut short.
+     */
+    public static final int VIDEO_TARGET_SECONDS = 160;
+
+    /** Scenes of a narrated video: about 9 seconds of voice each gives {@link #VIDEO_TARGET_SECONDS}. */
     public static final int VIDEO_MAX_SCENES = 18;
+
+    /** Most parts one history series may have. */
+    public static final int MAX_SERIES_PARTS = 10;
 
     /**
      * Scene count the script step may write: at most {@link #MAX_SCENES} for a TikTok swipe-photo post and at most
@@ -47,6 +56,14 @@ public class Project {
             + "big round head, large sparkling expressive eyes, small rounded body, soft pastel-rich colours, "
             + "smooth clean shading, lighting and palette following each scene mood, toy-like charm, detailed but simple backgrounds";
     public String niche = "history";
+    /**
+     * History series: this video is part {@link #seriesPart} of {@link #seriesParts} (both null = a single video).
+     * Set by the script step; the whole war is told across the parts so nothing has to be cut.
+     */
+    public Integer seriesPart;
+    public Integer seriesParts;
+    /** Outline of the whole series: what each part covers, so every part knows where it starts and stops. */
+    public String seriesPlan;
     /** Size of exported swipe photos: "video" (same as the video), "3:4" or "1:1". */
     public String slideRatio = "3:4";
     public Instant createdAt = Instant.now();
@@ -99,6 +116,12 @@ public class Project {
     public Double musicVolume = 0.25;
     /** Seconds into the music file where it starts; the part before is cut off when rendering. */
     public Double musicStart = 0.0;
+    /**
+     * Level of the scenes' sound effects (swords, horses, drums…) 0.0–1.0 relative to the voice; 0 = no effects.
+     * They also dip while someone is speaking.
+     */
+    public Double sfxVolume = DEFAULT_SFX_VOLUME;
+    public static final double DEFAULT_SFX_VOLUME = 0.35;
 
     /** Cover slide (first picture of the swipe-through set): story title, a one-line teaser and the scene whose
      *  picture is the background (1-based). Written by Claude when blank; editable. */

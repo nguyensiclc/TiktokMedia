@@ -77,6 +77,15 @@ export const api = {
     return api.upload(`/api/projects/${id}/music`, f)
   },
   deleteMusic: (id) => api.del(`/api/projects/${id}/music`),
+  // Sound-effect library (swords, horses, drums…): one file per kind, shared by every project.
+  sfxList: () => api.get('/api/sfx'),
+  sfxUpload: (key, file) => {
+    const f = new FormData()
+    f.append('file', file)
+    return api.upload(`/api/sfx/${key}`, f)
+  },
+  sfxDelete: (key) => api.del(`/api/sfx/${key}`),
+  sfxFileUrl: (key, v = '') => `/api/sfx/${key}/file${v ? `?v=${encodeURIComponent(v)}` : ''}`,
   addSources: (id, files) => {
     const f = new FormData()
     files.forEach((file) => f.append('files', file))

@@ -307,18 +307,61 @@ final class AgentPrompts {
               - Battles and danger are shown in a playful, non-graphic way: no blood, no wounds, no corpses.
             """;
 
+    /**
+     * A narrated history video that is one part of a series: part {@code part} of {@code parts}, with the outline of
+     * the whole series (may be blank: the script then splits the war itself).
+     */
+    record Series(int part, int parts, String plan) {
+        /** null when the project is a single video. */
+        static Series of(Integer part, Integer parts, String plan) {
+            if (parts == null || parts <= 1) return null;
+            int p = part == null ? 1 : Math.max(1, Math.min(parts, part));
+            return new Series(p, parts, plan == null ? "" : plan.strip());
+        }
+
+        boolean first() { return part == 1; }
+
+        boolean last() { return part == parts; }
+    }
+
     /** @param niche "story" (tale with characters and a moral), "history" (wars) or "explainer" ("why / how" question). */
     static String storyboard(String topic, int scenes, String language, String style, String aspect,
                              List<CharacterRef> chars, boolean append, String niche) {
-        String full = "history".equals(niche) ? storyboardHistory(topic, scenes, language, style, aspect, chars)
+        return storyboard(topic, scenes, language, style, aspect, chars, append, niche, null);
+    }
+
+    /** @param series history series part, or null for a single video (ignored by the other niches). */
+    static String storyboard(String topic, int scenes, String language, String style, String aspect,
+                             List<CharacterRef> chars, boolean append, String niche, Series series) {
+        String full = "history".equals(niche) ? storyboardHistory(topic, scenes, language, style, aspect, chars, series)
                 : "explainer".equals(niche) ? storyboardExplainer(topic, scenes, language, style, aspect, chars)
                 : storyboardFull(topic, scenes, language, style, aspect, chars);
         if (style != null && style.toLowerCase().contains("chibi")) full = full + CHIBI_RULES;
+        full = full + soundRules(niche);
         if (!append) return full;
         int a = full.indexOf("FIXED STRUCTURE");
         int b = full.indexOf("Write ./storyboard.json");
         return full.substring(0, a) + "These scenes are appended to an existing video: do NOT add an introduction or a closing"
                 + " lesson scene.\n\n" + full.substring(b);
+    }
+
+    /**
+     * Every scene object also gets "sfx": the sound effects played softly under the narration, picked from the
+     * fixed kinds of the sound library. History uses them most (fighting, horses, drums); calm scenes may have none.
+     */
+    static String soundRules(String niche) {
+        String when = "history".equals(niche)
+                ? "Battle scenes almost always get one or two (the fighting itself: clashes, arrows, cavalry, drums, boats"
+                  + " on stakes...); marches, councils and arrivals get drums, horns, horses or wind; peaceful scenes may get"
+                  + " a calm sound (village_day, river, night) or none."
+                : "Use them where they make the scene more vivid (rain, a river, a crowd, horses, a fire); many scenes"
+                  + " have none.";
+        return "\n\nSOUND EFFECTS: give every scene object one more field, \"sfx\": a list of 0 to "
+                + com.mediastudio.render.SfxLibrary.MAX_PER_SCENE + " keys from the list below, the sounds heard IN that scene,"
+                + " played softly under the voice. " + when
+                + " Match the era: no cannon, explosion, gunfire or aircraft before gunpowder weapons existed in that war."
+                + " Use only these keys (exact spelling), e.g. \"sfx\": [\"cavalry_charge\", \"war_drums\"] or \"sfx\": []:\n"
+                + com.mediastudio.render.SfxLibrary.promptList();
     }
 
     /**
@@ -411,7 +454,71 @@ final class AgentPrompts {
      */
     static String storyboardHistory(String topic, int scenes, String language, String style, String aspect,
                                     List<CharacterRef> chars) {
-        // The caller applies the 34-scene cap of swipe-photo posts; a narrated video may be longer.
+        return storyboardHistory(topic, scenes, language, style, aspect, chars, null);
+    }
+
+    /**
+     * How one part of a history series is told instead of the whole 7-part structure. Every part tells its share
+     * of the war in full: what does not fit goes to another part, never into a one-line summary.
+     */
+    static String seriesRules(Series s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder("""
+
+                SERIES (this overrides the scene shares of the FIXED STRUCTURE above): this video is PART %d OF %d of
+                one history series about this war. Each part is a separate ~%d-second video; together the parts tell the
+                WHOLE war in chronological order, so nothing has to be cut or rushed.
+                """.formatted(s.part(), s.parts(), com.mediastudio.project.Project.VIDEO_TARGET_SECONDS));
+        if (s.plan().isBlank()) {
+            b.append("""
+                  Series outline: none given. First split the whole war yourself into %d parts of about equal weight
+                  (each part centred on one or two battles or phases), then write ONLY part %d of that split.
+                """.formatted(s.parts(), s.part()));
+        } else {
+            b.append("  Series outline (what every part covers; write ONLY part ").append(s.part())
+                    .append(", start and stop exactly where it says):\n");
+            for (String line : s.plan().split("\\R")) {
+                if (!line.isBlank()) b.append("    ").append(line.strip()).append('\n');
+            }
+        }
+        b.append("""
+                  - Tell THIS part's events completely and vividly, step by step, with the same detail as a long
+                    video: never compress a battle into one line, never skip a step to save scenes. Anything that does
+                    not fit belongs to another part of the series.
+                  - Do NOT tell events that belong to earlier or later parts (beyond the short recap and teaser below).
+                """);
+        if (s.first()) {
+            b.append("""
+                  - PART 1: scene 1 is the HOOK of the whole war (Part 1 rules). Then the background, causes and the two
+                    sides and commanders (Parts 2-3, about one scene each), then the first battles of the war blow by
+                    blow. No result, meaning or ending yet.
+                """);
+        } else {
+            b.append("""
+                  - Scene 1: a short dramatic hook with ONE-sentence recap of the previous part ("Ở phần trước, …"),
+                    ending on the question this part answers. No background or causes again.
+                """);
+        }
+        if (s.last()) {
+            b.append("""
+                  - LAST PART: tell the decisive battle blow by blow, then the result, the meaning and a closing scene
+                    (Parts 5-7, about one scene each). The closing line thanks viewers for following the whole series.
+                """);
+        } else {
+            b.append("""
+                  - The LAST scene is a CLIFFHANGER: stop at the most suspenseful moment that part %d will answer (an
+                    army closing in, a trap about to spring, a decision about to be made), then one teaser line and a
+                    call to follow ("Điều gì sẽ xảy ra? Hẹn anh em ở phần %d."). Never close the story here.
+                  - The middle scenes are this part's battles and moves, with the two commanders' duel at the centre.
+                """.formatted(s.part() + 1, s.part() + 1));
+        }
+        return b.toString();
+    }
+
+    /** @param series part of a history series, or null for a single video. */
+    static String storyboardHistory(String topic, int scenes, String language, String style, String aspect,
+                                    List<CharacterRef> chars, Series series) {
+        // The caller applies the scene caps (34 for swipe photos, 18 for a narrated video).
         int n = Math.max(7, scenes);
         return characterBrief(chars) + ("""
                 Create a storyboard for a short narrated HISTORY video (TikTok / Reels / Shorts) about a war: a resistance
@@ -450,8 +557,11 @@ final class AgentPrompts {
                 scene count keep all 7 parts in the same order and scale each part's share (Part 1 is ALWAYS exactly one
                 scene, Part 4 always about two thirds of the video). Spend few words on background and causes: viewers
                 come for the FIGHTING, so most of the video is the battles themselves, told step by step. With FEWER
-                scenes (a narrated video is at most 18 scenes, 3 minutes), shrink Parts 2, 3, 5 and 6 to about one scene
-                each, keep one closing scene, and give everything else to Part 4: only the key moments of each battle.
+                scenes (a narrated video is at most 18 scenes, about 160 seconds), shrink Parts 2, 3, 5 and 6 to about
+                one scene each, keep one closing scene, and give everything else to Part 4. Never skim: tell the battles
+                you include fully and dramatically, step by step; if the whole war cannot be told that way in one video,
+                tell its most decisive campaign completely rather than every battle in one line each (a long war is
+                made as a SERIES of parts instead).
                   PART 1 - HOOK (scene 1 only, never more than one scene):
                     1. One short, striking opening: the most dramatic moment or number of the war ("10 vạn quân Tống bị
                        chặn đứng trước một dòng sông rộng chưa đầy 100 mét…"), with the year and who fought whom, ending
@@ -484,6 +594,13 @@ final class AgentPrompts {
                   PART 7 - CLOSING (scene 34):
                     34. One moving closing line and a call to follow for the next episode of the history series.
                        Its picture is a calm, majestic wide shot (a monument, a river, a sunrise over the battlefield).
+                %s
+                KEEP THEM WATCHING (the story must grip, not read like a summary):
+                  - Every scene moves the story forward with one concrete event, and most scenes end with a pull into the
+                    next one: an open question, a threat, a turn ("Nhưng Quách Quỳ không ngờ rằng…", "Đúng lúc ấy…").
+                  - Show the stakes and the tension: what each side risks, how close it came, the moment everything could
+                    have gone the other way. Use vivid, concrete images (the river at dawn, the drums, the stakes under
+                    the water) instead of abstract words like "quyết liệt", "anh dũng" on their own.
 
                 THE TWO COMMANDERS (very important): the war is told as a duel between the commanders of the two sides.
                 Make them stand out all through Part 4 and 5: at each turn say WHICH commander gave WHICH order or made
@@ -574,9 +691,9 @@ final class AgentPrompts {
                     motion, sense of momentum and courage. Epic, never gory.
 
                 For each scene:
-                  - narration: 1-3 clear sentences in the narration language (about 5-9 seconds read aloud; a narrated
-                    video must stay under 3 minutes in total), written to be
-                    spoken: simple words, no lists, no parentheses.
+                  - narration: 1-3 clear sentences in the narration language (about 8-9 seconds read aloud, roughly 22-27
+                    words; a narrated video aims for about 160 seconds in total and must never pass 3 minutes), written
+                    to be spoken: simple words, no lists, no parentheses.
                 """ + WRITING_RULES + """
                     Link scenes so the story flows (cause → effect, "Nhưng…", "Ngay sau đó…").
                   - Image prompts use neutral, non-graphic words (the image service refuses violent wording): never "blood",
@@ -596,7 +713,7 @@ final class AgentPrompts {
                 blankTo(style, chars == null || chars.isEmpty()
                         ? "epic cinematic historical painting of feudal Vietnam, dramatic lighting, rich detail"
                         : "exactly the art style of the character reference images (same medium, rendering, palette)"),
-                aspect);
+                aspect, seriesRules(series));
     }
 
     /**

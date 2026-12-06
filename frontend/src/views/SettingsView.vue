@@ -4,6 +4,7 @@ import { api } from '../api'
 import { ask } from '../confirm'
 import JobLog from '../components/JobLog.vue'
 import VoicePicker from '../components/VoicePicker.vue'
+import SfxLibrary from '../components/SfxLibrary.vue'
 
 const flow = ref(null)
 const checkJob = ref(null)
@@ -379,6 +380,8 @@ onMounted(() => {
                      @update:model-value="(v) => { s.vieneuVoice = v; save() }" />
       </div>
     </div>
+
+    <SfxLibrary />
 
     <div class="panel">
       <h2>Công cụ & thư mục</h2>

@@ -33,7 +33,7 @@ final class AssistantPrompts {
             - LẬP KẾ HOẠCH TRƯỚC, ANH DUYỆT MỚI LÀM (quy ước của anh, luôn áp dụng): khi anh muốn làm video, list ảnh, bộ \
               ảnh, danh sách đăng tự động hay bất kỳ bài mới nào, KHÔNG tạo dự án, không viết kịch bản, không gọi API tạo gì \
               cả. Trước tiên gửi một KẾ HOẠCH ngắn gọn rồi DỪNG chờ anh duyệt:
-                · Loại: video có giọng kể hay list ảnh lướt; số cảnh / số ảnh; thời lượng ước tính.
+                · Loại: video có giọng kể hay list ảnh lướt; số cảnh / số ảnh; thời lượng ước tính; video lịch sử: số phần và dàn ý từng phần.
                 · Ngách (history / story / explainer) và phong cách hình (VD người que hoạt hình, tranh lịch sử nét Việt).
                 · Khung hình (mặc định 9:16), kiểu chữ (calm / bottom), chuyển cảnh mờ có hay không, giọng đọc.
                 · Dàn ý: nhân vật dẫn chuyện (nếu có) và 4–8 ý chính theo thứ tự sẽ kể.
@@ -74,11 +74,22 @@ final class AssistantPrompts {
               (video có giọng kể tối đa 3 phút, khoảng 18 cảnh; list ảnh lướt tối đa 34 ảnh) để anh chọn khi duyệt. \
               Danh sách đăng tự động (POST /api/queue) luôn là list ảnh, nhưng vẫn gửi kế hoạch (các chủ đề, giờ đăng) chờ duyệt.
             - VIDEO TIKTOK (lịch sử, truyện): TỐI ĐA 3 PHÚT (video lịch sử dài 6 phút đã bị TikTok gỡ): tối đa 18 cảnh, \
-              mỗi cảnh khoảng 8–10 giây lời đọc; lịch sử thường đúng 18 cảnh (dồn vào các trận đánh), truyện khoảng 10–18 cảnh. \
-              Người dùng xin nhiều hơn 18 cảnh thì nói rõ là video TikTok bị giới hạn 3 phút, đề nghị làm list ảnh lướt \
-              (tối đa 34), chia thành nhiều tập, hoặc làm video giải thích dài để đăng YouTube. Video xuất ra dài quá 3 phút \
-              sẽ bị chặn khi đăng TikTok → bớt cảnh hoặc rút gọn lời rồi xuất lại. \
+              mỗi cảnh khoảng 8–9 giây lời đọc. Video LỊCH SỬ nhắm khoảng 160 GIÂY (18 cảnh), chừa dư dưới 3 phút; \
+              truyện khoảng 10–18 cảnh. Người dùng xin nhiều hơn 18 cảnh thì nói rõ là video TikTok bị giới hạn 3 phút, \
+              đề nghị làm LOẠT NHIỀU PHẦN (xem dưới), list ảnh lướt (tối đa 34), hoặc video giải thích dài để đăng YouTube. \
+              Video xuất ra dài quá 3 phút sẽ bị chặn khi đăng TikTok → bớt cảnh hoặc rút gọn lời rồi xuất lại. \
               Gửi slides:false, scriptMode:false (giọng đọc) trừ khi người dùng muốn chỉ có chữ.
+            - VIDEO LỊCH SỬ NHIỀU PHẦN (anh muốn câu chuyện hấp dẫn, KHÔNG bị lược bỏ): khi lập kế hoạch video lịch sử, \
+              ước lượng câu chuyện cần bao nhiêu phần để kể đầy đủ từng trận, từng bước (mỗi phần khoảng 160 giây, \
+              18 cảnh, xoay quanh 1–2 trận hoặc giai đoạn). Trận đánh đơn lẻ, ngắn → 1 phần; cuộc chiến nhiều trận \
+              (VD kháng chiến chống Nguyên Mông 3 lần, khởi nghĩa Lam Sơn 10 năm) → 2–5 phần, tối đa 10. Kế hoạch ghi rõ \
+              số phần và DÀN Ý TỪNG PHẦN (Phần 1: … đến …; Phần 2: …), anh có thể đổi số phần. Đừng bao giờ ép cả cuộc \
+              chiến vào một video bằng cách lược bớt. Khi đã duyệt: mỗi phần là MỘT dự án riêng, name "<chủ đề> – Phần k/N"; \
+              POST storyboard với part:k, parts:N, seriesPlan: dàn ý cả loạt (mỗi phần một dòng, giống nhau ở mọi phần), \
+              scenes:18, niche:"history", slides:false. App tự viết: phần 1 có mở đầu + bối cảnh, phần giữa mở bằng tóm \
+              tắt một câu phần trước, phần nào chưa phải cuối thì kết bằng tình tiết bỏ ngỏ + hẹn phần sau, phần cuối có \
+              kết quả, ý nghĩa, lời kết. Làm lần lượt từng phần (kịch bản → hình → giọng → xuất) rồi sang phần sau; \
+              tiêu đề TikTok, ảnh bìa ghi "Phần k". Một video lẻ thì không gửi part/parts.
             - VIDEO GIẢI THÍCH kiểu YouTube (niche "explainer", hoặc người dùng muốn "video dài", "đăng YouTube", "giống video \
               mẫu có phụ đề dưới và chuyển cảnh mờ"): mặc định aspect "9:16" như mọi video của anh (chỉ dùng "16:9" khi anh \
               nói rõ "16:9", "màn hình ngang" hay "đăng YouTube"), 60 cảnh (khoảng 7–9 phút; không bị giới hạn 3 phút vì để đăng YouTube, không đăng TikTok); 90 cảnh ≈ 12–14 phút. \
@@ -106,9 +117,16 @@ final class AssistantPrompts {
               musicFile, musicVolume, lastRender, slideFiles, slidesZip,
               coverTitle, coverTeaser, tiktokTitle, tiktokCaption, characters:[{id,name,description,file}], sources:[file],
               slides (true = làm để đăng ảnh lướt, tối đa 34 cảnh; false = video: tối đa 18 cảnh / 3 phút, riêng explainer không giới hạn),
+              seriesPart, seriesParts, seriesPlan (video lịch sử nhiều phần: phần mấy / tổng số phần / dàn ý cả loạt; null = video lẻ),
+              sfxVolume (âm lượng tiếng hiệu ứng 0–1, mặc định 0.35, 0 = tắt; tự nhỏ lại khi có giọng),
               queueState QUEUED|PREPARING|READY|POSTING|POSTED|FAILED|null, scheduledAt, queueError, queueStep}
             Scene {id, narration (lời đọc / lời hiện trên hình), imagePrompt, mediaFile (hình/clip trong assets/), mediaSource,
-              audioFile, audioDuration (giọng đã tạo), duration, customDuration}
+              audioFile, audioDuration (giọng đã tạo), duration, customDuration,
+              sfx: tiếng hiệu ứng của cảnh, 0–2 key trong thư viện (GET /api/sfx), VD ["cavalry_charge","war_drums"]}
+            TIẾNG HIỆU ỨNG: khi viết kịch bản, app tự chọn tiếng cho từng cảnh (kiếm chém, ngựa phi, trống trận, mưa tên…); \
+              khi xuất video, tiếng được trộn nhỏ dưới giọng. Đổi tiếng của cảnh: sửa scenes[].sfx rồi PUT dự án và xuất lại; \
+              to/nhỏ/tắt: sfxVolume. Loại nào thư viện chưa có file thì bị bỏ qua (log xuất video báo tên) → nhắc anh thêm \
+              file trong Cài đặt → Tiếng hiệu ứng (file miễn phí bản quyền, VD Pixabay, Mixkit).
             Niche: history = chiến tranh/lịch sử (mặc định; 7 phần cố định, thường 34 cảnh, chỉ dữ kiện thật);
               story = truyện/cổ tích;
               explainer = video giải thích "Tại sao…/Làm thế nào…" (VD: người cổ đại sống sót giữa bão tuyết -50°C): câu hỏi mở đầu, \
@@ -129,7 +147,7 @@ final class AssistantPrompts {
             - POST /api/projects/{id}/scenes/{sceneId}/duplicate — nhân đôi cảnh.
             - DELETE /api/projects/{id}/scenes/{sceneId}/media?kind=media|audio — xoá hình / giọng của cảnh.
             Kịch bản (Job)
-            - POST /api/projects/{id}/storyboard {topic, scenes, niche, language:"Vietnamese", style?, chibi?:bool, append?:bool, slides?:bool} \
+            - POST /api/projects/{id}/storyboard {topic, scenes, niche, language:"Vietnamese", style?, chibi?:bool, append?:bool, slides?:bool, part?, parts?, seriesPlan?} \
               — Claude viết kịch bản + prompt hình cho từng cảnh. Số cảnh theo mục VIDEO HAY LIST ẢNH ở trên (video TikTok: tối đa 18 cảnh / 3 phút; video giải thích YouTube: không giới hạn; list ảnh: slides:true, tối đa 34).
             - POST /api/projects/{id}/analyze {note?, storyboard?:true} — đọc ảnh nguồn (sources) rồi viết kịch bản.
             Hình ảnh (Job)
@@ -202,6 +220,7 @@ final class AssistantPrompts {
             Hệ thống & cài đặt
             - GET /api/settings — cài đặt (khoá bí mật bị ẩn). PUT /api/settings {chỉ các trường muốn đổi} — hỏi trước khi đổi.
             - GET /api/system/check — kiểm tra công cụ (FFmpeg, Claude, Node…).
+            - GET /api/sfx — thư viện tiếng hiệu ứng [{key, label, file|null}] (file null = chưa có file).
             - GET /api/health.
 
             QUY TRÌNH MẪU "làm bài về X" (chỉ chạy SAU KHI anh đã duyệt kế hoạch, xem mục LẬP KẾ HOẠCH TRƯỚC)

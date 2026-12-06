@@ -26,4 +26,11 @@ class AssistantPromptsTest {
         assertTrue(AssistantPrompts.SYSTEM.contains("đăng YouTube công khai hoặc lên lịch"));
         assertTrue(AssistantPrompts.SYSTEM.contains("đăng PRIVATE"));
     }
+
+    @Test
+    void historyVideosAim160SecondsAndLongWarsBecomeSeries() {
+        assertTrue(AssistantPrompts.SYSTEM.contains("160 GIÂY"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("VIDEO LỊCH SỬ NHIỀU PHẦN"));
+        assertTrue(AssistantPrompts.SYSTEM.contains("part:k, parts:N, seriesPlan"));
+    }
 }

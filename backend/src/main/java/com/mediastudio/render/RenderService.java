@@ -34,11 +34,14 @@ public class RenderService {
     private final JobService jobs;
     private final ClaudeCli claude;
 
-    public RenderService(ProjectService projects, FfmpegService ffmpeg, JobService jobs, ClaudeCli claude) {
+    private final SfxLibrary sfxLibrary;
+
+    public RenderService(ProjectService projects, FfmpegService ffmpeg, JobService jobs, ClaudeCli claude, SfxLibrary sfxLibrary) {
         this.projects = projects;
         this.ffmpeg = ffmpeg;
         this.jobs = jobs;
         this.claude = claude;
+        this.sfxLibrary = sfxLibrary;
     }
 
     public Job render(String projectId) {
@@ -353,6 +356,9 @@ public class RenderService {
         Set<String> used = new java.util.HashSet<>();
         int reused = 0, built = 0;
         double t = 0;
+        double sfxVol = p.sfxVolume == null ? Project.DEFAULT_SFX_VOLUME : Math.max(0, Math.min(1, p.sfxVolume));
+        Set<String> sfxMissing = new java.util.TreeSet<>();
+        int sfxScenes = 0;
 
         // Crossfade: every scene but the last gets a short extra tail that the next scene melts over; the voice
         // track is joined separately, so it keeps its exact timing.
@@ -379,10 +385,25 @@ public class RenderService {
             // Incremental render: a scene is only rebuilt when something that shows up in it has changed.
             // Script mode: words only (with "..." to show more follows). Voice mode: the words read aloud, if wanted.
             String text = sceneText(p, i, audio != null);
+            // Sound effects of this scene that have a file in the library (missing ones are reported once below).
+            List<Path> sfx = new ArrayList<>();
+            StringBuilder sfxFp = new StringBuilder();
+            if (sfxVol > 0 && s.sfx != null) {
+                for (String k : SfxLibrary.clean(s.sfx)) {
+                    Path f = sfxLibrary.file(k);
+                    if (f == null) sfxMissing.add(k);
+                    else {
+                        sfx.add(f);
+                        sfxFp.append(k).append(':').append(fp(f)).append(',');
+                    }
+                }
+            }
+            if (!sfx.isEmpty()) sfxScenes++;
             String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + SubtitleCard.VERSION + "|" + w + "x" + h
                     + "|kb=" + p.kenBurns + "|script=" + p.scriptMode + "|ts=" + p.textStyle
                     + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
-                    + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text);
+                    + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text
+                    + (sfx.isEmpty() ? "" : "|sfx=" + sfxFp + String.format(Locale.ROOT, "%.3f", sfxVol)));
             Path cached = cache.resolve("seg-" + key + ".mp4");
             used.add(cached.getFileName().toString());
             concat.add("file '" + cached.toAbsolutePath().toString().replace('\\', '/').replace("'", "'\\''") + "'");
@@ -462,29 +483,43 @@ public class RenderService {
             if (audio != null) a.addAll(List.of("-i", audio.toString()));
             else a.addAll(List.of("-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo"));
 
+            // Inputs first (ffmpeg reads options in order), then one filter graph for picture and sound.
+            int nextInput = 2;
+            String vgraph = null;
             if (!subs.isEmpty()) {
                 StringBuilder fc = new StringBuilder("[0:v]" + vf + "[b0];");
                 for (int k = 0; k < subs.size(); k++) {
                     a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", subs.get(k).toString()));
                     double[] st = subTimes.get(k);
                     fc.append(String.format(Locale.ROOT, "[%d:v]format=rgba[s%d];[b%d][s%d]overlay=0:0:format=auto:enable='between(t,%.3f,%.3f)'[b%d];",
-                            k + 2, k, k, k, st[0], st[1] - 0.001, k + 1));
+                            nextInput++, k, k, k, st[0], st[1] - 0.001, k + 1));
                 }
                 fc.append("[b").append(subs.size()).append("]format=yuv420p[v]");
-                a.addAll(List.of("-filter_complex", fc.toString(), "-map", "[v]", "-map", "1:a:0"));
+                vgraph = fc.toString();
             } else if (overlay != null) {
                 a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", overlay.toString()));
                 double f = Math.min(0.4, dur / 4);
-                a.addAll(List.of("-filter_complex",
-                        "[0:v]" + vf + "[bg];[2:v]format=rgba,fade=t=in:st=0:d=" + f + ":alpha=1,fade=t=out:st="
-                                + String.format(Locale.ROOT, "%.3f", dur - f) + ":d=" + f + ":alpha=1[ov];"
-                                + "[bg][ov]overlay=0:0:format=auto,format=yuv420p[v]",
-                        "-map", "[v]", "-map", "1:a:0"));
+                vgraph = "[0:v]" + vf + "[bg];[" + (nextInput++) + ":v]format=rgba,fade=t=in:st=0:d=" + f + ":alpha=1,fade=t=out:st="
+                        + String.format(Locale.ROOT, "%.3f", dur - f) + ":d=" + f + ":alpha=1[ov];"
+                        + "[bg][ov]overlay=0:0:format=auto,format=yuv420p[v]";
+            }
+            String agraph = null;
+            if (!sfx.isEmpty()) {
+                List<Integer> idx = new ArrayList<>();
+                for (Path f : sfx) {
+                    a.addAll(List.of("-stream_loop", "-1", "-i", f.toString()));
+                    idx.add(nextInput++);
+                }
+                agraph = sfxGraph(idx, sfxVol, dur);
+            }
+            if (vgraph == null && agraph == null) {
+                a.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-af", "apad"));
             } else {
-                a.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-vf", vf));
+                String fc = (vgraph != null ? vgraph : "[0:v]" + vf + "[v]") + (agraph != null ? ";" + agraph : "");
+                a.addAll(List.of("-filter_complex", fc, "-map", "[v]", "-map", agraph != null ? "[a]" : "1:a:0"));
+                if (agraph == null) a.addAll(List.of("-af", "apad"));
             }
             a.addAll(List.of(
-                    "-af", "apad",
                     "-t", String.format(Locale.ROOT, "%.3f", vdur),
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-r", String.valueOf(FPS),
                     "-c:a", "aac", "-b:a", "192k", "-ar", "44100", "-ac", "2",
@@ -497,6 +532,11 @@ public class RenderService {
         String finalName = "video-" + stamp + ".mp4";
         Files.write(tmp.resolve("list.txt"), concat, StandardCharsets.UTF_8);
         ctx.log(String.format("♻ Dùng lại %d/%d cảnh, render mới %d cảnh", reused, concat.size(), built));
+        if (sfxScenes > 0) ctx.log(String.format(Locale.ROOT, "  Tiếng hiệu ứng ở %d cảnh (âm lượng %.0f%%, tự nhỏ lại khi có giọng)", sfxScenes, sfxVol * 100));
+        if (!sfxMissing.isEmpty()) {
+            ctx.log("  ⚠ Thư viện chưa có file cho: " + String.join(", ", sfxMissing)
+                    + " — các cảnh đó không có tiếng này. Thêm file trong Cài đặt → Tiếng hiệu ứng rồi xuất lại.");
+        }
         ctx.log("▶ Ghép " + concat.size() + " cảnh → " + finalName);
         Path music = p.musicFile == null ? null : assets.resolve(p.musicFile);
         if (music != null && !Files.exists(music)) {
@@ -557,6 +597,9 @@ public class RenderService {
         if (t > Project.VIDEO_MAX_SECONDS) {
             ctx.log(String.format(Locale.ROOT, "⚠ Video dài %.0f giây, vượt giới hạn %d phút: sẽ không đăng TikTok được. "
                     + "Hãy bớt cảnh hoặc rút gọn lời rồi xuất lại.", t, Project.VIDEO_MAX_SECONDS / 60));
+        } else if ("history".equals(p.niche) && t > Project.VIDEO_TARGET_SECONDS + 10) {
+            ctx.log(String.format(Locale.ROOT, "ℹ Video dài %.0f giây, hơn mức nên làm khoảng %d giây (vẫn đăng được). "
+                    + "Muốn kể thêm thì chia thành nhiều phần.", t, Project.VIDEO_TARGET_SECONDS));
         }
     }
 
@@ -567,6 +610,31 @@ public class RenderService {
 
     /** How many segments one ffmpeg run melts together (keeps the number of open files low on long videos). */
     private static final int XFADE_BATCH = 24;
+
+    /**
+     * Audio graph of a scene with sound effects: input 1 is the voice (or silence); each effect input loops, is set
+     * to {@code vol}, fades in at the start and out at the end of the scene ({@code dur}, not the crossfade tail),
+     * then dips while the voice speaks and is mixed under it. Output label [a]; the caller cuts it with -t.
+     */
+    static String sfxGraph(List<Integer> inputs, double vol, double dur) {
+        String fmt = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo";
+        double fin = Math.min(0.3, dur / 6), fout = Math.min(0.6, dur / 4);
+        // Two effects together are each a little softer so the sum stays about as loud as one.
+        double each = inputs.size() > 1 ? vol * 0.75 : vol;
+        StringBuilder g = new StringBuilder("[1:a]" + fmt + ",apad[vo];");
+        for (int k = 0; k < inputs.size(); k++) {
+            g.append(String.format(Locale.ROOT, "[%d:a]%s,volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.3f:d=%.2f[x%d];",
+                    inputs.get(k), fmt, each, fin, Math.max(0, dur - fout), fout, k));
+        }
+        if (inputs.size() == 1) g.append("[x0]anull[sx];");
+        else {
+            for (int k = 0; k < inputs.size(); k++) g.append("[x").append(k).append(']');
+            g.append("amix=inputs=").append(inputs.size()).append(":normalize=0:dropout_transition=0[sx];");
+        }
+        g.append("[vo]asplit=2[v1][v2];[sx][v1]sidechaincompress=threshold=0.02:ratio=4:attack=20:release=500[sd];")
+                .append("[v2][sd]amix=inputs=2:duration=first:normalize=0:dropout_transition=0[a]");
+        return g.toString();
+    }
 
     /** The scene's voice file, or null in script mode / when it has none or the file is gone. */
     private static Path sceneAudio(Project p, Path assets, Scene s) {

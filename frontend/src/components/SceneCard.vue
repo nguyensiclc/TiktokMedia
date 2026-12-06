@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { fileUrl, isVideo } from '../api'
+import { sfxKinds, loadSfxKinds, SFX_PER_SCENE } from '../sfx'
 
 const props = defineProps({
   scene: Object,
@@ -35,6 +36,23 @@ const shown = computed(() => (words.value ? Math.max(2, words.value / 3) : props
 const isLast = computed(() => props.index === props.total - 1)
 
 const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' }
+
+// Sound effects of this scene (keys of the library), at most 2.
+loadSfxKinds()
+const sfx = computed(() => props.scene.sfx || [])
+const kindOf = (key) => sfxKinds.value.find((k) => k.key === key)
+const addable = computed(() => sfxKinds.value.filter((k) => !sfx.value.includes(k.key)))
+function addSfx(e) {
+  const key = e.target.value
+  e.target.value = ''
+  if (!key || sfx.value.length >= SFX_PER_SCENE) return
+  props.scene.sfx = [...sfx.value, key]
+  emit('change')
+}
+function removeSfx(key) {
+  props.scene.sfx = sfx.value.filter((k) => k !== key)
+  emit('change')
+}
 </script>
 
 <template>
@@ -82,6 +100,20 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
         <button v-if="scene.canvaMediaId && !isRef" class="small" @click="emit('ref')"><Icon name="star" /> Làm tham chiếu</button>
       </div>
 
+      <div class="row actions sfx">
+        <span class="muted">Tiếng hiệu ứng:</span>
+        <span v-for="k in sfx" :key="k" class="badge chip" :class="{ missing: sfxKinds.length && !kindOf(k)?.file }"
+              :title="sfxKinds.length && !kindOf(k)?.file ? 'Thư viện chưa có file cho tiếng này (Cài đặt → Tiếng hiệu ứng)' : ''">
+          {{ kindOf(k)?.label || k }}
+          <button class="x" :aria-label="'Bỏ ' + (kindOf(k)?.label || k)" @click="removeSfx(k)">×</button>
+        </span>
+        <span v-if="!sfx.length" class="muted">không có</span>
+        <select v-if="sfx.length < SFX_PER_SCENE && addable.length" class="add" aria-label="Thêm tiếng hiệu ứng" @change="addSfx">
+          <option value="">+ Thêm tiếng…</option>
+          <option v-for="k in addable" :key="k.key" :value="k.key">{{ k.label }}{{ k.file ? '' : ' (chưa có file)' }}</option>
+        </select>
+      </div>
+
       <div v-if="scriptMode" class="row actions">
         <span class="muted">⏱ {{ words }} từ → {{ shown.toFixed(1) }}s (3 từ mỗi giây, tối thiểu 2s)</span>
         <span v-if="!isLast && words" class="muted">· chữ kết thúc bằng "..."</span>
@@ -119,6 +151,11 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
 .actions { margin-top: 6px; }
 audio { height: 30px; min-width: 160px; }
 .dur { width: 70px; }
+.sfx { gap: 6px; align-items: center; font-size: 12px; flex-wrap: wrap; }
+.chip { display: inline-flex; align-items: center; gap: 4px; }
+.chip.missing { border-color: var(--warn); color: var(--warn); }
+.chip .x { border: 0; background: none; padding: 0 2px; cursor: pointer; color: inherit; font-size: 14px; line-height: 1; }
+.sfx .add { width: auto; font-size: 12px; padding: 2px 6px; }
 .photo-ref { gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; }
 .photo-ref img { width: 64px; height: 40px; object-fit: cover; border-radius: 4px; display: block; }
 @media (max-width: 820px) {

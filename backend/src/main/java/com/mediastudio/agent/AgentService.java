@@ -52,6 +52,25 @@ public class AgentService {
     }
 
     /**
+     * Marks the project as part {@code part} of a {@code parts}-part history series (parts &lt;= 1 = a single video)
+     * with the outline of the whole series; the next script is written for that part only.
+     */
+    public void setSeries(String projectId, int part, int parts, String plan) {
+        int total = Math.min(Project.MAX_SERIES_PARTS, parts);
+        projects.mutate(projectId, pr -> {
+            if (total <= 1) {
+                pr.seriesPart = null;
+                pr.seriesParts = null;
+                pr.seriesPlan = null;
+            } else {
+                pr.seriesParts = total;
+                pr.seriesPart = Math.max(1, Math.min(total, part));
+                pr.seriesPlan = plan == null || plan.isBlank() ? null : plan.strip();
+            }
+        });
+    }
+
+    /**
      * @param niche  "history" / "story" / "explainer"; null = keep the project's niche.
      * @param slides true = TikTok swipe-photo post (at most 34 scenes), false = narrated video (18 scenes / 3 minutes; explainer: no limit);
      *               null = keep the project's choice.
@@ -193,10 +212,12 @@ public class AgentService {
             boolean explainer = "explainer".equals(p.niche);
             List<String> tools = history || explainer ? List.of("Write", "Read", "WebSearch", "WebFetch") : List.of("Write", "Read");
             if (history) ctx.log("  Claude tra cứu sự kiện, trang phục, hình tượng nhân vật trên mạng trước khi viết");
+            if (history && p.seriesParts != null && !p.slides) ctx.log("  Phần " + p.seriesPart + "/" + p.seriesParts + " của loạt video");
             if (explainer) ctx.log("  Claude tra cứu số liệu, kỹ thuật, ví dụ thật trên mạng trước khi viết");
 
             if (!p.characters.isEmpty()) ctx.log("  dùng " + p.characters.size() + " nhân vật tham chiếu");
-            claude.runWriting(AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche),
+            AgentPrompts.Series series = p.slides ? null : AgentPrompts.Series.of(p.seriesPart, p.seriesParts, p.seriesPlan);
+            claude.runWriting(AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche, series),
                     AgentPrompts.system(p), dir, tools,
                     p.characters.stream().anyMatch(c -> c.file != null && !c.file.isBlank()), ai, model, ctx);
 
@@ -213,6 +234,9 @@ public class AgentService {
                 Scene s = new Scene();
                 s.narration = n.path("narration").asText("");
                 s.imagePrompt = n.path("imagePrompt").asText("");
+                List<String> sfx = new ArrayList<>();
+                n.path("sfx").forEach(k -> sfx.add(k.asText("")));
+                s.sfx = com.mediastudio.render.SfxLibrary.clean(sfx);
                 if (modern) {
                     var w = new RefPhotoService.Want(n.path("photoUrl").asText(""), n.path("photoPage").asText(""));
                     if (!w.isEmpty()) photoWants.put(s.id, w);

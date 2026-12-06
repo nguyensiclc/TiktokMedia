@@ -19,6 +19,8 @@ public class Scene {
     public String mediaFile;
     /** Where the media came from: flow, canva, upload. */
     public String mediaSource;
+    /** Sound effects played under this scene (keys of SfxLibrary.KINDS, at most 2), e.g. ["horse_gallop", "war_drums"]. */
+    public java.util.List<String> sfx = new java.util.ArrayList<>();
     /** File name inside assets/ (wav). */
     public String audioFile;
     /** Seconds, measured with ffprobe. */

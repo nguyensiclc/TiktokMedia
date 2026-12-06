@@ -22,11 +22,13 @@ const jobs = ref([])
 const activeJob = ref(null)
 const saving = ref(false)
 const customPrompt = ref('')
-const sb = ref({ topic: '', scenes: 34, language: 'Vietnamese', style: '', chibi: false, append: false, niche: 'history', slides: false })
-// TikTok swipe-photo post: 35 photos at most, the cover takes one. Narrated videos have no limit.
+const sb = ref({ topic: '', scenes: 34, language: 'Vietnamese', style: '', chibi: false, append: false, niche: 'history', slides: false, part: 1, parts: 1, seriesPlan: '' })
+// TikTok swipe-photo post: 35 photos at most, the cover takes one.
 const MAX_SLIDE_SCENES = 34
+// Narrated TikTok video: 18 scenes ≈ 160 seconds (3-minute cap); explainers for YouTube have no limit.
+const MAX_VIDEO_SCENES = 18
 const NICHES = [
-  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Video có giọng kể tối đa 18 cảnh (3 phút); list ảnh lướt tối đa 34 cảnh.',
+  { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Video có giọng kể khoảng 160 giây (18 cảnh); chuyện dài thì chia nhiều phần để kể đủ, không lược bỏ. List ảnh lướt tối đa 34 cảnh.',
     placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
   { id: 'story', label: 'Truyện · cổ tích', icon: 'file', hint: 'Có nhân vật xuyên suốt, cảnh mở đầu giới thiệu và cảnh cuối nêu bài học.',
     placeholder: 'VD: Sự tích cây vú sữa, giọng kể ấm áp' },
@@ -143,7 +145,11 @@ async function load() {
     sb.value.topic = sb.value.topic || project.value.topic || ''
     sb.value.niche = project.value.niche || 'history'
     sb.value.slides = !!project.value.slides
-    sb.value.scenes = Math.min(NICHE_SCENES[sb.value.niche] || 6, sb.value.slides ? MAX_SLIDE_SCENES : Infinity)
+    sb.value.parts = project.value.seriesParts || 1
+    sb.value.part = project.value.seriesPart || 1
+    sb.value.seriesPlan = project.value.seriesPlan || ''
+    sb.value.scenes = Math.min(NICHE_SCENES[sb.value.niche] || 6,
+      sb.value.slides ? MAX_SLIDE_SCENES : sb.value.niche === 'explainer' ? Infinity : MAX_VIDEO_SCENES)
   } catch (e) {
     error.value = e.message
   }
@@ -392,6 +398,18 @@ onBeforeUnmount(() => {
             <div style="width:90px"><label>Số cảnh</label><input v-model.number="sb.scenes" type="number" min="1" :max="sb.slides ? MAX_SLIDE_SCENES : null" /></div>
             <div style="width:140px"><label>Ngôn ngữ lời thoại</label><input v-model="sb.language" /></div>
             <div class="grow"><label>Phong cách hình</label><input v-model="sb.style" placeholder="cinematic, anime, flat illustration…" /></div>
+            <div v-if="sb.niche === 'history' && !sb.slides" style="width:130px" title="Chuyện dài thì chia nhiều phần, mỗi phần khoảng 160 giây, để kể đủ từng trận thay vì lược bỏ. 1 = video lẻ.">
+              <label>Phần / tổng số phần</label>
+              <div class="row" style="gap:4px">
+                <input v-model.number="sb.part" type="number" min="1" :max="sb.parts" style="width:56px" />
+                <span>/</span>
+                <input v-model.number="sb.parts" type="number" min="1" max="10" style="width:56px" />
+              </div>
+            </div>
+          </div>
+          <div v-if="sb.niche === 'history' && !sb.slides && sb.parts > 1" style="margin-top:10px">
+            <label>Dàn ý cả loạt (mỗi phần một dòng, giống nhau ở mọi phần; để trống thì AI tự chia)</label>
+            <textarea v-model="sb.seriesPlan" rows="3" placeholder="Phần 1: nguyên nhân, hai bên, trận đầu tiên…&#10;Phần 2: …&#10;Phần 3: trận quyết định, kết quả, ý nghĩa" />
           </div>
           <div class="row" style="margin-top:10px">
             <label class="row chk" title="Nhân vật đầu to, mắt to, thân nhỏ dễ thương (2–3 đầu)"><input v-model="sb.chibi" type="checkbox" /> Nhân vật chibi dễ thương</label>

@@ -186,4 +186,41 @@ class AgentPromptsTest {
         assertTrue(append.contains("appended to an existing video"));
         assertFalse(append.contains("PART 1 - HOOK"));
     }
+
+    @Test
+    void historySeriesTellsEachPartInFullWithCliffhangers() {
+        String plan = "Phần 1: Nguyên nhân, trận Vạn Kiếp\nPhần 2: Chương Dương, Hàm Tử\nPhần 3: Bạch Đằng 1288";
+        String single = AgentPrompts.storyboard("Chống Nguyên Mông", 18, "Vietnamese", "", "9:16", List.of(), false, "history");
+        assertFalse(single.contains("SERIES (this overrides"));
+        assertTrue(single.contains("about 160 seconds") && single.contains("Never skim") && single.contains("KEEP THEM WATCHING"));
+
+        String first = AgentPrompts.storyboard("Chống Nguyên Mông", 18, "Vietnamese", "", "9:16", List.of(), false, "history",
+                AgentPrompts.Series.of(1, 3, plan));
+        assertTrue(first.contains("PART 1 OF 3") && first.contains("Phần 2: Chương Dương, Hàm Tử"));
+        assertTrue(first.contains("CLIFFHANGER") && first.contains("phần 2"));
+        assertFalse(first.contains("LAST PART:"));
+
+        String middle = AgentPrompts.storyboard("Chống Nguyên Mông", 18, "Vietnamese", "", "9:16", List.of(), false, "history",
+                AgentPrompts.Series.of(2, 3, plan));
+        assertTrue(middle.contains("Ở phần trước") && middle.contains("CLIFFHANGER"));
+
+        String last = AgentPrompts.storyboard("Chống Nguyên Mông", 18, "Vietnamese", "", "9:16", List.of(), false, "history",
+                AgentPrompts.Series.of(3, 3, ""));
+        assertTrue(last.contains("LAST PART:") && last.contains("split the whole war yourself into 3 parts"));
+        assertFalse(last.contains("CLIFFHANGER"));
+
+        assertEquals(null, AgentPrompts.Series.of(1, 1, plan));
+        assertEquals(null, AgentPrompts.Series.of(null, null, null));
+    }
+
+    @Test
+    void scriptsPickSoundEffectsPerSceneFromTheLibrary() {
+        String h = AgentPrompts.storyboard("Bạch Đằng 938", 18, "Vietnamese", "", "9:16", List.of(), false, "history");
+        assertTrue(h.contains("SOUND EFFECTS") && h.contains("\"sfx\"") && h.contains("cavalry_charge") && h.contains("war_drums"));
+        assertTrue(h.contains("Battle scenes almost always"));
+        String append = AgentPrompts.storyboard("Bạch Đằng 938", 4, "Vietnamese", "", "9:16", List.of(), true, "history");
+        assertTrue(append.contains("SOUND EFFECTS"));
+        String story = AgentPrompts.storyboard("Tấm Cám", 6, "Vietnamese", "", "9:16", List.of(), false, "story");
+        assertTrue(story.contains("SOUND EFFECTS") && story.contains("many scenes"));
+    }
 }

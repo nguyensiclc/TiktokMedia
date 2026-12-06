@@ -20,13 +20,21 @@ public class AgentController {
         this.flowApi = flowApi;
     }
 
-    /** {topic, scenes, language, style, append, niche?: history|story, slides?: swipe-photo post (max 34 scenes)} */
+    /**
+     * {topic, scenes, language, style, append, niche?: history|story, slides?: swipe-photo post (max 34 scenes),
+     * part?, parts?, seriesPlan?: history series, this video is part "part" of "parts" (parts 1 = single video)}
+     */
     @PostMapping("/storyboard")
     public Job storyboard(@PathVariable String id, @RequestBody Map<String, Object> body) {
         String topic = String.valueOf(body.getOrDefault("topic", "")).trim();
         if (topic.isEmpty()) throw new IllegalArgumentException("Hãy nhập chủ đề");
         int scenes = Integer.parseInt(String.valueOf(body.getOrDefault("scenes", 6)));
         Boolean slides = body.get("slides") == null ? null : Boolean.parseBoolean(String.valueOf(body.get("slides")));
+        if (body.get("parts") != null) {
+            int parts = Integer.parseInt(String.valueOf(body.get("parts")));
+            int part = body.get("part") == null ? 1 : Integer.parseInt(String.valueOf(body.get("part")));
+            agent.setSeries(id, part, parts, body.get("seriesPlan") == null ? null : String.valueOf(body.get("seriesPlan")));
+        }
         return agent.storyboard(id, topic, scenes,
                 String.valueOf(body.getOrDefault("language", "Vietnamese")),
                 chibiStyle(String.valueOf(body.getOrDefault("style", "")),
