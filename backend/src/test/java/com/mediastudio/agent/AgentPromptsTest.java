@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentPromptsTest {
 
@@ -76,12 +78,13 @@ class AgentPromptsTest {
 
     @Test
     void historyNicheHasSevenPartsRealFactsAndCapsScenes() {
-        // A narrated video is capped at 18 scenes (3-minute limit); a swipe-photo post at 34 (35 photos with the cover).
+        // A narrated TikTok video is capped at 18 scenes (3-minute limit), a YouTube explainer is not; a swipe-photo post at 34.
         String h = AgentPrompts.storyboard("Bạch Đằng 938", 50, "Vietnamese", "", "9:16", List.of(), false, "history");
-        org.junit.jupiter.api.Assertions.assertEquals(18, com.mediastudio.project.Project.sceneCap(50, false));
-        org.junit.jupiter.api.Assertions.assertEquals(15, com.mediastudio.project.Project.sceneCap(15, false));
-        org.junit.jupiter.api.Assertions.assertEquals(34, com.mediastudio.project.Project.sceneCap(50, true));
-        org.junit.jupiter.api.Assertions.assertEquals(12, com.mediastudio.project.Project.sceneCap(12, true));
+        org.junit.jupiter.api.Assertions.assertEquals(18, com.mediastudio.project.Project.sceneCap(50, false, "history"));
+        org.junit.jupiter.api.Assertions.assertEquals(15, com.mediastudio.project.Project.sceneCap(15, false, "story"));
+        org.junit.jupiter.api.Assertions.assertEquals(90, com.mediastudio.project.Project.sceneCap(90, false, "explainer"));
+        org.junit.jupiter.api.Assertions.assertEquals(34, com.mediastudio.project.Project.sceneCap(50, true, "explainer"));
+        org.junit.jupiter.api.Assertions.assertEquals(12, com.mediastudio.project.Project.sceneCap(12, true, "history"));
         org.junit.jupiter.api.Assertions.assertTrue(h.contains("EXACTLY 50") && h.contains("HISTORICAL ACCURACY")
                 && h.contains("PART 7") && h.contains("giả sử") && h.contains("the heart of the video")
                 && h.contains("BATTLE SCENES ARE THE ONE EXCEPTION") && h.contains("THE TWO COMMANDERS")
@@ -160,5 +163,27 @@ class AgentPromptsTest {
         org.junit.jupiter.api.Assertions.assertFalse(RefPhotoService.pageShows(html,
                 "https://upload.wikimedia.org/wikipedia/commons/1/11/Some_other_photo_1954.jpg"));
         org.junit.jupiter.api.Assertions.assertFalse(RefPhotoService.pageShows("<img src=\"/1.jpg\">", "https://vnexpress.net/1.jpg"));
+    }
+
+    @Test
+    void explainerNicheHasItsOwnStructureAndDoodleStyle() {
+        String sb = AgentPrompts.storyboard("Tại sao người cổ đại sống sót giữa bão tuyết -50°C?", 60, "Vietnamese", "",
+                "16:9", List.of(), false, "explainer");
+        assertTrue(sb.contains("EXPLAINER"));
+        assertTrue(sb.contains("EXACTLY 60"));
+        assertTrue(sb.contains(AgentPrompts.EXPLAINER_STYLE));
+        assertTrue(sb.contains("\"characters\""));
+        assertFalse(sb.contains("about a war"));
+        assertTrue(sb.contains("stick-figure"));
+        assertTrue(sb.contains("Do NOT give them a Vietnamese look"));
+        assertFalse(sb.contains("VIETNAMESE LOOK"));
+        assertTrue(sb.contains("PERIOD ACCURACY"));
+        assertTrue(sb.contains("no guns"));
+        assertTrue(sb.contains("nothing modern"));
+        assertTrue(sb.contains("NO gloves or mittens, NO boots or shoes"));
+        assertTrue(sb.contains("one continuous stick body"));
+        String append = AgentPrompts.storyboard("x", 10, "Vietnamese", "", "16:9", List.of(), true, "explainer");
+        assertTrue(append.contains("appended to an existing video"));
+        assertFalse(append.contains("PART 1 - HOOK"));
     }
 }

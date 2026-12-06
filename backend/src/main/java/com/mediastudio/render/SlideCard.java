@@ -51,9 +51,9 @@ final class SlideCard {
         double gap = shortSide * 0.035;
         double maxTextW = w * (portrait ? 0.84 : 0.80);
 
-        // Text block: ~4% of the short side, shrinking until it takes at most 24% of the height.
+        // Text block: ~3.4% of the short side, shrinking until it takes at most 24% of the height.
         Font base = ScriptOverlay.pickFont(text.isEmpty() ? "a" : text);
-        float size = Math.round(shortSide * 0.040);
+        float size = Math.round(shortSide * 0.034);
         Font font;
         List<String> lines;
         double lineH;
@@ -61,7 +61,7 @@ final class SlideCard {
             font = base.deriveFont(Font.PLAIN, size);
             lines = text.isEmpty() ? List.of() : ScriptOverlay.wrap(text, font, frc, maxTextW);
             lineH = size * 1.35;
-            if (lines.size() * lineH <= h * 0.24 || size <= shortSide * 0.028) break;
+            if (lines.size() * lineH <= h * 0.24 || size <= shortSide * 0.024) break;
             size -= 1;
         }
         double blockH = lines.isEmpty() ? 0 : lines.size() * lineH;
@@ -145,18 +145,19 @@ final class SlideCard {
 
         // 1. Text layout first: it decides where the picture starts.
         double textL = w * 0.075, textW = w * 0.85;
-        double textTop = tall ? h * (PhoneSafeArea.TOP + 0.005) : w * 0.075;
+        // 9:16: low enough that the gold rule above the text is inside the safe area too.
+        double textTop = tall ? h * (PhoneSafeArea.TOP + 0.018) : w * 0.075;
         Font font = null;
         List<String> lines = List.of();
         double lineH = 0;
-        float size = Math.round(w * 0.046f);
+        float size = Math.round(w * 0.038f);
         if (!text.isEmpty()) {
             Font base = ScriptOverlay.pickFont(text);
             while (true) {
                 font = base.deriveFont(Font.PLAIN, size);
                 lines = ScriptOverlay.wrap(text, font, frc, textW);
                 lineH = size * 1.42; // room for stacked Vietnamese marks
-                if (lines.size() * lineH <= (tall ? h * 0.17 : w * 0.30) || size <= w * 0.032f) break;
+                if (lines.size() * lineH <= (tall ? h * 0.17 : w * 0.30) || size <= w * 0.028f) break;
                 size -= 1;
             }
         }

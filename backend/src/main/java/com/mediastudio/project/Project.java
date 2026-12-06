@@ -14,9 +14,10 @@ public class Project {
     public String topic = "";
     /**
      * Content niche: "history" (wars, resistance, civil wars: fixed cause → forces → events → result → meaning
-     * structure, real facts only) or "story" (tales, fables: characters + moral).
+     * structure, real facts only), "story" (tales, fables: characters + moral) or "explainer" (a "why / how" question
+     * answered step by step with real facts, e.g. how ancient people survived the cold; one recurring host figure).
      */
-    public static final java.util.Set<String> NICHES = java.util.Set.of("history", "story");
+    public static final java.util.Set<String> NICHES = java.util.Set.of("history", "story", "explainer");
 
     /** Scenes of a swipe-photo post: TikTok allows 35 photos and the cover slide takes one. */
     public static final int MAX_SCENES = 34;
@@ -32,10 +33,13 @@ public class Project {
 
     /**
      * Scene count the script step may write: at most {@link #MAX_SCENES} for a TikTok swipe-photo post and at most
-     * {@link #VIDEO_MAX_SCENES} for a narrated video (3-minute limit).
+     * {@link #VIDEO_MAX_SCENES} for a narrated TikTok video (3-minute limit). A long "explainer" video is made for
+     * YouTube and has no limit.
      */
-    public static int sceneCap(int n, boolean slides) {
-        return Math.max(1, Math.min(n, slides ? MAX_SCENES : VIDEO_MAX_SCENES));
+    public static int sceneCap(int n, boolean slides, String niche) {
+        if (slides) return Math.max(1, Math.min(n, MAX_SCENES));
+        if ("explainer".equals(niche)) return Math.max(1, n);
+        return Math.max(1, Math.min(n, VIDEO_MAX_SCENES));
     }
 
     /** Art style for cute chibi characters (the "chibi" option of the script step). */
@@ -76,6 +80,19 @@ public class Project {
     public boolean scriptMode = false;
     /** Voice-over mode: also draw each scene's narration on the picture while it is read (true = words + voice). */
     public boolean voiceScript = true;
+    /**
+     * How the words appear on a video: "calm" = the scene's whole narration in the picture's calmest area;
+     * "bottom" = subtitles, one short phrase at a time at the bottom centre, timed with the voice.
+     */
+    public String textStyle = "calm";
+    public static final java.util.Set<String> TEXT_STYLES = java.util.Set.of("calm", "bottom");
+    /** true = scenes melt into each other (crossfade) instead of cutting; the voice is not shifted. */
+    public boolean crossfade = false;
+
+    /** true when the words are drawn as bottom subtitles. */
+    public boolean bottomSubtitles() {
+        return "bottom".equals(textStyle);
+    }
     /** Background music (no vocals) file inside assets/, looped under the whole video; null = none. */
     public String musicFile;
     /** Music level 0.0–1.0 relative to the voice. */
@@ -96,6 +113,37 @@ public class Project {
     public String tiktokTitle = "";
     /** Uploads to TikTok made from this project. */
     public List<TiktokPost> tiktokPosts = new ArrayList<>();
+
+    // --- YouTube (posted through YouTube Studio in the browser, see youtube/YoutubePoster) ---
+    /** Video title on YouTube (max 100 chars), written by Claude from the script and editable. */
+    public String youtubeTitle = "";
+    /** Description with chapters (timestamps computed from the scene lengths), sources and hashtags. Max 5000 chars. */
+    public String youtubeDescription = "";
+    /** Tags for YouTube's "Tags" box, comma separated (max 500 chars in total). */
+    public String youtubeTags = "";
+    /** Thumbnail (1280x720 JPG in output/), drawn with Flow and lettered by the app. */
+    public String youtubeThumbnail;
+    /** What the thumbnail picture shows (English image prompt) and its two lines of big text. */
+    public String youtubeThumbPrompt = "";
+    public String youtubeThumbBig = "";
+    public String youtubeThumbSmall = "";
+    /** Which side of the thumbnail holds the text: "left" or "right". */
+    public String youtubeThumbSide = "right";
+    /** Uploads to YouTube made from this project, newest first. */
+    public List<YoutubePost> youtubePosts = new ArrayList<>();
+
+    public static class YoutubePost {
+        /** PRIVATE | UNLISTED | PUBLIC | SCHEDULE */
+        public String visibility;
+        /** For SCHEDULE: when it goes public (Vietnam time, "yyyy-MM-dd HH:mm"). */
+        public String scheduledAt;
+        public String file;
+        /** https://youtu.be/… when YouTube Studio showed the link. */
+        public String url;
+        public String status;
+        public String message;
+        public Instant createdAt = Instant.now();
+    }
 
     /** Sounds last found in TikTok's library for this post, to listen to before posting (newest search only). */
     public List<SoundOption> soundOptions = new ArrayList<>();

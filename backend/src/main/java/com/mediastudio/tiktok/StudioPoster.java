@@ -65,6 +65,7 @@ public class StudioPoster {
     static String defaultSound(String niche) {
         return switch (niche == null ? "" : niche) {
             case "history" -> "epic cinematic";
+            case "explainer" -> "documentary background music";
             default -> "nhạc nhẹ nhàng";
         };
     }

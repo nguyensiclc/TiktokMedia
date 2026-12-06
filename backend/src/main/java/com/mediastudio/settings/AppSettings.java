@@ -98,6 +98,8 @@ public class AppSettings {
     public String playwrightBrowser = "chrome";
     /** Persistent profile so the Google login survives between runs. Empty = <workspace>/browser-profile. */
     public String browserProfileDir = "";
+    /** YouTube channel name, used when Claude writes video titles / descriptions (e.g. "Xuyên Không Cùng Que"). */
+    public String youtubeChannel = "";
     /** Path to chrome.exe used by "open Flow to sign in". Empty = auto-detect. */
     public String chromePath = "";
 

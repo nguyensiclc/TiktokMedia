@@ -52,15 +52,16 @@ public class AgentService {
     }
 
     /**
-     * @param niche  "history" / "story"; null = keep the project's niche.
-     * @param slides true = TikTok swipe-photo post (at most 34 scenes), false = narrated video (no limit);
+     * @param niche  "history" / "story" / "explainer"; null = keep the project's niche.
+     * @param slides true = TikTok swipe-photo post (at most 34 scenes), false = narrated video (18 scenes / 3 minutes; explainer: no limit);
      *               null = keep the project's choice.
      */
     public Job storyboard(String projectId, String topic, int count, String language, String style, boolean append,
                           String niche, Boolean slides) {
         if (niche != null && Project.NICHES.contains(niche)) projects.mutate(projectId, pr -> pr.niche = niche);
         if (slides != null) projects.mutate(projectId, pr -> pr.slides = slides);
-        int shots = Project.sceneCap(count, projects.get(projectId).slides);
+        Project cur = projects.get(projectId);
+        int shots = Project.sceneCap(count, cur.slides, cur.niche);
         return jobs.start("storyboard", "Kịch bản: " + topic, projectId, null,
                 ctx -> runStoryboard(projectId, topic, topic, shots, language, style, append, ctx));
     }
@@ -104,11 +105,11 @@ public class AgentService {
             boolean verbatim = "verbatim".equals(a.path("narrationMode").asText()) && !sourceText.isEmpty();
             String brief = a.path("brief").asText("").trim();
             String style = a.path("style").asText("").trim();
-            int count = Project.sceneCap(a.path("scenes").asInt(6), p.slides);
+            int count = Project.sceneCap(a.path("scenes").asInt(6), p.slides, p.niche);
             // History videos use the full 34-scene structure, unless the user listed / asked for scenes.
             if ("history".equals(p.niche)) {
                 boolean userCount = hasText && note.toLowerCase().contains("cảnh");
-                if (!userCount) count = Project.sceneCap(AgentPrompts.HISTORY_SCENES, p.slides);
+                if (!userCount) count = Project.sceneCap(AgentPrompts.HISTORY_SCENES, p.slides, p.niche);
             }
             ctx.log("  " + a.path("contentType").asText("?") + " · " + (verbatim ? "đọc nguyên văn" : "lời kể tự do")
                     + " · " + count + " cảnh · " + language);
@@ -189,8 +190,10 @@ public class AgentService {
             Path out = dir.resolve("storyboard.json");
             Files.deleteIfExists(out);
             boolean history = "history".equals(p.niche);
-            List<String> tools = history ? List.of("Write", "Read", "WebSearch", "WebFetch") : List.of("Write", "Read");
+            boolean explainer = "explainer".equals(p.niche);
+            List<String> tools = history || explainer ? List.of("Write", "Read", "WebSearch", "WebFetch") : List.of("Write", "Read");
             if (history) ctx.log("  Claude tra cứu sự kiện, trang phục, hình tượng nhân vật trên mạng trước khi viết");
+            if (explainer) ctx.log("  Claude tra cứu số liệu, kỹ thuật, ví dụ thật trên mạng trước khi viết");
 
             if (!p.characters.isEmpty()) ctx.log("  dùng " + p.characters.size() + " nhân vật tham chiếu");
             claude.runWriting(AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche),

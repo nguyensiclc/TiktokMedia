@@ -95,6 +95,11 @@ export const api = {
   tiktokStudioLogin: () => api.post('/api/system/tiktok-login'),
   tiktokStudioPost: (id, body) => api.post(`/api/projects/${id}/tiktok/studio-post`, body),
   tiktokRefresh: (id) => api.post(`/api/projects/${id}/tiktok/refresh`),
+  youtubeMeta: (id) => api.post(`/api/projects/${id}/youtube/meta`),
+  youtubeThumbnail: (id) => api.post(`/api/projects/${id}/youtube/thumbnail`),
+  youtubeReletter: (id) => api.post(`/api/projects/${id}/youtube/reletter`),
+  youtubePost: (id, body) => api.post(`/api/projects/${id}/youtube/post`, body),
+  youtubeLogin: () => api.post('/api/system/youtube-login'),
 
   clearMedia:(id, sceneId, kind) => api.del(`/api/projects/${id}/scenes/${sceneId}/media?kind=${kind}`),
 

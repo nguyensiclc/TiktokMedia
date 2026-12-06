@@ -307,10 +307,11 @@ final class AgentPrompts {
               - Battles and danger are shown in a playful, non-graphic way: no blood, no wounds, no corpses.
             """;
 
-    /** @param niche "story" (tale with characters and a moral) or "history" (wars). */
+    /** @param niche "story" (tale with characters and a moral), "history" (wars) or "explainer" ("why / how" question). */
     static String storyboard(String topic, int scenes, String language, String style, String aspect,
                              List<CharacterRef> chars, boolean append, String niche) {
         String full = "history".equals(niche) ? storyboardHistory(topic, scenes, language, style, aspect, chars)
+                : "explainer".equals(niche) ? storyboardExplainer(topic, scenes, language, style, aspect, chars)
                 : storyboardFull(topic, scenes, language, style, aspect, chars);
         if (style != null && style.toLowerCase().contains("chibi")) full = full + CHIBI_RULES;
         if (!append) return full;
@@ -594,6 +595,152 @@ final class AgentPrompts {
                 """).formatted(topic, n, language,
                 blankTo(style, chars == null || chars.isEmpty()
                         ? "epic cinematic historical painting of feudal Vietnam, dramatic lighting, rich detail"
+                        : "exactly the art style of the character reference images (same medium, rendering, palette)"),
+                aspect);
+    }
+
+    /**
+     * Default art style of an explainer when the user gives none: stick-figure people in a hand-drawn cartoon world,
+     * the look of popular "how did people live back then" YouTube explainers.
+     */
+    static final String EXPLAINER_STYLE = "hand-drawn 2D stick-figure cartoon: people are simple stick figures with a big "
+            + "round white head, small dot eyes, a simple expressive mouth, a few strokes of messy hair, and thin black "
+            + "line arms and legs; they wear simple clothing of their era drawn over the stick body (furs, tunics, robes). "
+            + "Each figure is one continuous stick body: a single straight torso line from the neck to the hips, the two "
+            + "leg lines start exactly at the bottom end of that torso line, directly below the head, and the arms start at "
+            + "the shoulders; clothing is drawn closed over the torso (never an open coat showing the stick torso inside) "
+            + "and the legs come straight out of the bottom of the garment, in line with the body. Hands and feet are "
+            + "simple bare line hands and feet unless the people of that era really made hand or foot coverings. "
+            + "These simplified stick-figure proportions are intentional. Clean black ink outlines of even weight; "
+            + "backgrounds and props drawn in the same cartoon line style with soft painted colour and gentle shading; "
+            + "natural, slightly muted palette that follows the real place, season and light of each scene "
+            + "(snowy blues and whites, desert ochres, forest greens, warm firelight); uncluttered compositions with "
+            + "only the props that matter; friendly, curious, lightly humorous educational look; every object, garment and "
+            + "building is strictly period-accurate for the era of the scene, nothing modern";
+
+    /** Default scene count of an explainer video (about 7-9 minutes read aloud). */
+    static final int EXPLAINER_SCENES = 60;
+
+    /**
+     * Explainer niche: a "why / how" question (how ancient people survived the cold, why castles had moats…)
+     * answered step by step with real facts, told by a narrator with one recurring host figure in the pictures.
+     */
+    static String storyboardExplainer(String topic, int scenes, String language, String style, String aspect,
+                                      List<CharacterRef> chars) {
+        int n = Math.max(6, scenes);
+        return characterBrief(chars) + ("""
+                Create a storyboard for a narrated EXPLAINER video (YouTube / TikTok) that answers one curious question
+                ("Tại sao…?", "Làm thế nào…?", "Điều gì xảy ra nếu…?"), e.g. how ancient people survived a -50°C blizzard.
+                Viewers must come away understanding the answer, step by step, and feel they learned something surprising.
+
+                Topic / question: %s
+                Number of scenes: EXACTLY %d (never more, never fewer).
+                Narration language: %s
+                Visual style: %s
+                Aspect ratio: %s
+
+                TRUE FACTS (most important rule):
+                  - Explain with what science, archaeology and history really know: real techniques, materials,
+                    numbers, peoples, places and periods. Never invent a fact, a study, a number or a quote.
+                  - When something is uncertain or debated, say so simply ("các nhà khoa học cho rằng", "có thể",
+                    "theo các dấu vết khảo cổ"). Legends are told as legends.
+                  - If the question contains a wrong idea, gently correct it with the real answer.
+
+                FIXED STRUCTURE (always, in this order; scale each part with the scene count):
+                  PART 1 - HOOK (first ~5%%): open on the most striking image or number of the topic and the question
+                    itself ("Âm 50 độ C. Không điện, không lò sưởi. Vậy mà họ vẫn sống sót. Bằng cách nào?"). Short,
+                    punchy sentences. Never a greeting or "Hôm nay chúng ta sẽ…".
+                  PART 2 - THE PROBLEM (~10%%): make the danger or the puzzle concrete: what exactly would go wrong
+                    (cold, hunger, darkness…), with real numbers, so the viewer feels why it is hard.
+                  PART 3 - THE ANSWER, STEP BY STEP (~70%%, the heart of the video): one idea per scene, in a logical
+                    order: each trick, tool, material, habit or natural law, HOW it works (the simple physics or
+                    biology behind it) and WHY it was clever. Use comparisons from daily life ("ấm như trong tủ lạnh
+                    so với ngoài trời"), small surprising details and concrete numbers. Every few scenes, a mini
+                    question or twist that keeps people watching ("Nhưng còn một vấn đề lớn hơn…").
+                  PART 4 - WHAT IT MEANS (~10%%): what we still use today or what this tells us about people then.
+                  PART 5 - CLOSING (last scene): one memorable line that sums up the answer, and an invitation to
+                    follow for the next question.
+
+                NARRATOR AND HOST FIGURE:
+                  - The narration is a friendly storyteller talking to the viewer ("bạn", "chúng ta"), curious and a
+                    little playful, never academic. Simple words, short sentences, written to be spoken.
+                  - Pictures follow ONE recurring host figure (e.g. an ancient person of that place and era) living
+                    through what the narration explains: building, trying, failing, succeeding. Other people appear
+                    when the story needs them. Give the host a fixed name or role and a fixed look in styleBible.
+
+                PEOPLE AND PLACE (follow the topic, not this channel's country):
+                  - Draw the real people, clothing, tools, dwellings, landscape and climate of the culture and era the
+                    topic is about (e.g. Inuit in the Arctic, Stone Age hunters, ancient Egyptians, Vikings, medieval
+                    European peasants, Mongol herders). Do NOT give them a Vietnamese look, Vietnamese clothing,
+                    Vietnamese buildings or a red-and-yellow palette unless the topic is about Vietnam.
+                  - When the topic names no people (e.g. "người cổ đại"), pick the real culture that best answers the
+                    question and say which one in the narration.
+                  - Colours come from the real place and season of each scene, not from any flag or national theme.
+
+                PERIOD ACCURACY (absolute rule for ancient / old-time topics, never break it):
+                  - Every object, garment, tool, weapon, building, vehicle, animal and landscape in every picture must
+                    really exist in that people's place and era, made of the materials they really had (stone, bone,
+                    wood, antler, hide, fur, sinew, clay, reed, and metal only once that culture worked metal).
+                  - NOTHING MODERN, ever: no guns or firearms, no modern knives, swords or steel blades, no machines,
+                    engines, vehicles, wheels where the culture had none, no electric lights, lamps with bulbs, phones
+                    or screens, no plastic, rubber, glass bottles, cans, zippers, buttons, sneakers, jeans, T-shirts,
+                    jackets, sunglasses or watches, no modern houses, roads, fences, poles, wires, signs or furniture.
+                  - PREHISTORIC / STONE AGE people (cavemen, Ice Age hunters, early humans): clothing is only rough raw
+                    animal hides and furs, draped or wrapped around the body and tied with cord or sinew; bare hands and
+                    bare feet; NO gloves or mittens, NO boots or shoes, NO belts or buckles, NO buttons, NO sewn, tailored
+                    or hooded coats and parkas, no hats. Later peoples get hand or foot coverings only if they really made
+                    them (e.g. Inuit sealskin kamik boots and fur mittens), drawn in their own material and shape.
+                  - Weapons only when the narration needs them, and only the era's own (a flint spear, a bone harpoon,
+                    a bow); never as decoration, never anything that fires. A blade appears only as a working tool of
+                    the era's material (a bone or slate snow knife, a flint scraper).
+                  - In every imagePrompt name the era-correct materials of the props that appear ("a caribou-antler
+                    snow knife", "a soapstone seal-oil lamp"), never a bare word like "knife", "lamp" or "jacket" that
+                    the image model may draw as a modern object.
+
+                RESEARCH FIRST (3 to 6 WebSearch / WebFetch calls): check the key facts and collect real numbers,
+                techniques and examples (peoples, places, periods, temperatures, sizes, durations). Prefer
+                encyclopedias, museums, universities and reputable science or history sites.
+
+                Write ./storyboard.json (overwrite it) as one JSON object:
+                {
+                  "styleBible": "...",
+                  "characters": [{"name": "...", "look": "..."}],
+                  "scenes": [{"narration": "...", "imagePrompt": "..."}]
+                }
+
+                characters: the host figure (and at most 2 other recurring figures). name = exactly as written in
+                styleBible and the "Characters:" lines. look (English, 40-90 words) = the complete fixed look copied
+                from styleBible: age, face, hair, body, clothing with colours, one distinctive item. The app draws a
+                reference portrait of each one from this text.
+
+                styleBible (English, 80-200 words) is prepended to every image prompt, so it must be self-contained:
+                  - STYLE: the one art style for the whole video, taken from "Visual style" above, copied in full (for
+                    stick figures keep every detail: round head, dot eyes, thin line limbs, clothing drawn over the body).
+                  - ERA AND PLACE: the real clothing, tools, dwellings and landscape of the people in the topic,
+                    with their materials.
+                  - CHARACTERS: the host figure and any recurring figure, each with a fixed name and look.
+                  - Then: "Everything in the image belongs to <era and place>: only period-accurate clothing, tools,
+                    buildings and landscape; no modern objects, no guns, no steel blades, no machines, no electric
+                    lights, no plastic, no modern clothing." For prehistoric people add: "Raw hides tied with cord,
+                    bare hands and bare feet: no gloves, no mittens, no boots, no shoes, no belts, no tailored coats."
+                  - For stick figures also add: "Each stick figure is one continuous body: the legs start at the bottom
+                    of the torso line, directly below the head; clothing closed over the torso."
+                  - Always end with: "No text, no captions, no numbers, no labels, no watermarks in the image."
+
+                For each scene:
+                  - narration: 1-3 clear sentences in the narration language (about 6-10 seconds read aloud), one idea
+                    per scene, linked to the previous one so the explanation flows ("Nhưng…", "Đó là lý do…",
+                    "Và đây mới là điều thú vị…").
+                """ + WRITING_RULES + """
+                  - imagePrompt (English): "Characters: <who appears, or none>. Setting: <place, era details, weather,
+                    time of day>. Action: <what happens, so the picture SHOWS the idea of this scene: the tool being
+                    used, the shelter being built, the cold being felt>. Framing: <shot type, angle>." Add "<name> is
+                    NOT in this scene." when the host is absent. Vary framing (wide view of the landscape, medium shot of
+                    the work, close-up of a hand, a tool or a face). When the narration explains how something works,
+                    show it plainly (e.g. a cut-away view of a snow house with the fire and the sleeping bench), but
+                    never ask for text, labels, arrows or numbers in the picture.
+                Write only that file, nothing else.
+                """).formatted(topic, n, language, blankTo(style, chars == null || chars.isEmpty() ? EXPLAINER_STYLE
                         : "exactly the art style of the character reference images (same medium, rendering, palette)"),
                 aspect);
     }

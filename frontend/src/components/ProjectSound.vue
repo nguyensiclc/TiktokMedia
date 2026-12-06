@@ -94,6 +94,19 @@ async function remove() {
       <input type="checkbox" :checked="project.voiceScript !== false" @change="project.voiceScript = $event.target.checked; emit('changed')" />
       Hiện lời trên hình trong lúc đọc (vừa nghe vừa đọc được)
     </label>
+    <div v-if="project.scriptMode || project.voiceScript !== false" class="field" style="margin:10px 0 0">
+      <label>Kiểu chữ trên video</label>
+      <div class="modes">
+        <label class="mode" :class="{ on: project.textStyle !== 'bottom' }">
+          <input type="radio" :checked="project.textStyle !== 'bottom'" @change="project.textStyle = 'calm'; emit('changed')" />
+          <span><strong>Cả đoạn ở chỗ trống</strong><br /><span class="muted small">Lời của cảnh hiện một lần, ở vùng ít chi tiết nhất của hình</span></span>
+        </label>
+        <label class="mode" :class="{ on: project.textStyle === 'bottom' }">
+          <input type="radio" :checked="project.textStyle === 'bottom'" @change="project.textStyle = 'bottom'; emit('changed')" />
+          <span><strong>Phụ đề dưới đáy</strong><br /><span class="muted small">Từng câu ngắn, một dòng ở giữa phía dưới, chạy theo giọng đọc (file .srt cũng chia theo câu)</span></span>
+        </label>
+      </div>
+    </div>
 
     <div class="field" style="margin-top:12px">
       <label>Nhạc nền (không lời, phát suốt video, tự lặp và nhỏ dần ở cuối)</label>

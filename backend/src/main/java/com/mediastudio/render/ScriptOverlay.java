@@ -22,7 +22,7 @@ final class ScriptOverlay {
     private ScriptOverlay() {}
 
     /** Bump when the look/placement of the text changes, so cached overlays and segments are rebuilt. */
-    static final int VERSION = 4;
+    static final int VERSION = 5;
 
     private static final String[] FONTS = {"Segoe UI Semibold", "Segoe UI", "Arial", "Tahoma", "Verdana", "SansSerif"};
 
@@ -43,13 +43,13 @@ final class ScriptOverlay {
         FontRenderContext frc = g.getFontRenderContext();
 
         // Phone feeds (9:16) cover the top (search / tabs) and the bottom + right edge (caption, bio, buttons),
-        // so portrait text stays inside a safe zone: 16%..70% of the height, 72% of the width.
+        // so portrait text stays inside PhoneSafeArea (centred, so its width ends left of the like/share buttons).
         boolean portrait = h > w * 1.2;
-        double zoneTop = portrait ? 0.16 : 0.06, zoneBottom = portrait ? 0.70 : 0.90;
-        double maxWidth = w * (portrait ? 0.72 : 0.80);
+        double zoneTop = portrait ? PhoneSafeArea.TOP : 0.06, zoneBottom = portrait ? PhoneSafeArea.BOTTOM : 0.90;
+        double maxWidth = w * (portrait ? 2 * (PhoneSafeArea.RIGHT - 0.5) : 0.80);
 
-        // Largest size (modest, ~4.2% of the short side) whose wrapped block fits in 20% of the height.
-        float size = Math.round(Math.min(w, h) * 0.042);
+        // Largest size (small, ~3.4% of the short side) whose wrapped block fits in 18% of the height.
+        float size = Math.round(Math.min(w, h) * 0.034);
         List<String> lines;
         Font font;
         double lineH;
@@ -57,10 +57,14 @@ final class ScriptOverlay {
             font = base.deriveFont(Font.PLAIN, size);
             lines = wrap(text, font, frc, maxWidth);
             lineH = font.getSize2D() * 1.3;
-            if (lines.size() * lineH <= h * 0.20 || size <= Math.min(w, h) * 0.026) break;
+            if (lines.size() * lineH <= h * 0.18 || size <= Math.min(w, h) * 0.022) break;
             size -= 2;
         }
         double blockH = lines.size() * lineH;
+        // Keep the outline / halo inside the zone too, not just the letters.
+        double pad = size * 0.5;
+        zoneTop += pad / h;
+        zoneBottom -= pad / h;
 
         // Where: calmest strip inside the safe zone.
         double yTop = h * zoneBottom - blockH; // default: bottom of the safe zone
