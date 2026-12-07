@@ -51,6 +51,30 @@ public class AgentService {
         return storyboard(projectId, topic, count, language, style, append, null, null);
     }
 
+    /** Words per scene above which a narrated TikTok video risks running past its length (voice ≈ 3.3 words/s). */
+    static final int MAX_NARRATION_WORDS = 30;
+
+    /**
+     * A warning for the job log when narration lines are too long for a ~160-second video, or null when they fit:
+     * names the scenes over {@link #MAX_NARRATION_WORDS} words and the estimated length.
+     */
+    static String longNarrationWarning(List<Scene> scenes) {
+        List<Integer> longOnes = new ArrayList<>();
+        int total = 0;
+        for (int i = 0; i < scenes.size(); i++) {
+            String t = scenes.get(i).narration == null ? "" : scenes.get(i).narration.trim();
+            int w = t.isEmpty() ? 0 : t.split("\\s+").length;
+            total += w;
+            if (w > MAX_NARRATION_WORDS) longOnes.add(i + 1);
+        }
+        double seconds = total / 3.3;
+        if (longOnes.isEmpty() && seconds <= Project.VIDEO_TARGET_SECONDS + 10) return null;
+        return String.format(java.util.Locale.ROOT,
+                "  ⚠ Lời đọc dài: %d chữ ≈ %.0f giây giọng đọc (nên khoảng %d giây)%s. Rút gọn lời trước khi tạo giọng.",
+                total, seconds, Project.VIDEO_TARGET_SECONDS,
+                longOnes.isEmpty() ? "" : "; cảnh quá " + MAX_NARRATION_WORDS + " chữ: " + longOnes);
+    }
+
     /**
      * Marks the project as part {@code part} of a {@code parts}-part history series (parts &lt;= 1 = a single video)
      * with the outline of the whole series; the next script is written for that part only.
@@ -242,6 +266,10 @@ public class AgentService {
                     if (!w.isEmpty()) photoWants.put(s.id, w);
                 }
                 scenes.add(s);
+            }
+            if (!p.slides && !explainer) {
+                String warn = longNarrationWarning(scenes);
+                if (warn != null) ctx.log(warn);
             }
             if (!append) {
                 // The old scenes go away: so do their downloaded reference photos.
