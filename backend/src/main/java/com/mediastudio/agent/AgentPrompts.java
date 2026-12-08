@@ -367,12 +367,20 @@ final class AgentPrompts {
     /**
      * Pacing of a video: optional pauses around the words ("lead" before, "hold" after) and a few wordless scenes
      * (picture + sound effects), so not every scene starts with the narration. Not used for slides.
+     * Wordless scenes come on top of the {@code narrated} scenes asked for, so they never take the place of story.
      */
-    static String pacingRules(String niche) {
+    static String pacingRules(String niche, int narrated) {
         String budget = "history".equals(niche)
                 ? "All leads, holds and wordless scenes together stay under about 15 seconds, because the video must still"
                   + " end near " + com.mediastudio.project.Project.VIDEO_TARGET_SECONDS + " seconds."
                 : "All leads, holds and wordless scenes together stay under about a tenth of the video's length.";
+        String wordless = "history".equals(niche)
+                ? " A history video MUST include 1 or 2 WORDLESS scenes (2 if it has 14 scenes or more):"
+                  + " pick the most visual moments, e.g. a cavalry charge or an ambush springing just before the narration"
+                  + " tells the battle, a fleet on the river, a fortress burning, troops pouring through a pass."
+                  + " Each is \"narration\": \"\", \"duration\": 2.5 to 3.5 (seconds), with one or two fitting \"sfx\"."
+                : " You may also add a few WORDLESS scenes: \"narration\": \"\" and \"duration\": 2 to 4 (seconds),"
+                  + " a striking picture that shows the moment instead of telling it, almost always with one or two \"sfx\".";
         String moments = "history".equals(niche)
                 ? "a battle breaking out, an army or fleet arriving, a fortress burning, the moment of victory"
                 : "a change of place or time, a dramatic or beautiful moment, the result of an experiment";
@@ -384,8 +392,14 @@ final class AgentPrompts {
                 + " Use \"lead\": 1 to 2 on a scene that opens a big moment (" + moments + "), so its sound is heard first;"
                 + " use \"hold\": 0.5 to 1.5 after a strong line (a shocking fact, a loss, a triumph, the closing question)"
                 + " so it sinks in."
-                + " You may also add a few WORDLESS scenes: \"narration\": \"\" and \"duration\": 2 to 4 (seconds),"
-                + " a striking picture that shows the moment instead of telling it, almost always with one or two \"sfx\"."
+                + wordless
+                + " A wordless scene shows the moment instead of telling it; the scenes around it still tell the whole story,"
+                + " so no fact is lost."
+                + " WORDLESS SCENES ARE EXTRA: the number of scenes asked above (" + narrated + ") counts only scenes WITH"
+                + " narration, and every scene number in the structure above refers to those narrated scenes. Write exactly "
+                + narrated + " narrated scenes with their full narration, then insert the wordless scenes between them, so the"
+                + " storyboard has " + narrated + " scene objects plus the wordless ones (e.g. " + narrated + " + 2 = "
+                + (narrated + 2) + "). Never shorten or drop a narrated scene to make room for a wordless one."
                 + " At most one wordless scene per six scenes, never two in a row, never the first or the last scene;"
                 + " a wordless scene still needs a full imagePrompt."
                 + " " + budget

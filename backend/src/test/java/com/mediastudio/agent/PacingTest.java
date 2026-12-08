@@ -55,8 +55,13 @@ class PacingTest {
 
     @Test
     void promptExplainsLeadHoldAndWordlessScenes() {
-        String h = AgentPrompts.pacingRules("history");
+        String h = AgentPrompts.pacingRules("history", 18);
         assertTrue(h.contains("\"lead\"") && h.contains("\"hold\"") && h.contains("WORDLESS") && h.contains("15 seconds"));
-        assertFalse(AgentPrompts.pacingRules("story").contains("15 seconds"));
+        assertTrue(h.contains("MUST include 1 or 2 WORDLESS"));
+        assertTrue(h.contains("WORDLESS SCENES ARE EXTRA") && h.contains("18 + 2 = 20"), h);
+        String story = AgentPrompts.pacingRules("story", 12);
+        assertFalse(story.contains("15 seconds"));
+        assertFalse(story.contains("MUST include"));
+        assertTrue(story.contains("may also add a few WORDLESS"));
     }
 }
