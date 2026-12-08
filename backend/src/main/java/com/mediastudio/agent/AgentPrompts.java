@@ -365,6 +365,35 @@ final class AgentPrompts {
     }
 
     /**
+     * Pacing of a video: optional pauses around the words ("lead" before, "hold" after) and a few wordless scenes
+     * (picture + sound effects), so not every scene starts with the narration. Not used for slides.
+     */
+    static String pacingRules(String niche) {
+        String budget = "history".equals(niche)
+                ? "All leads, holds and wordless scenes together stay under about 15 seconds, because the video must still"
+                  + " end near " + com.mediastudio.project.Project.VIDEO_TARGET_SECONDS + " seconds."
+                : "All leads, holds and wordless scenes together stay under about a tenth of the video's length.";
+        String moments = "history".equals(niche)
+                ? "a battle breaking out, an army or fleet arriving, a fortress burning, the moment of victory"
+                : "a change of place or time, a dramatic or beautiful moment, the result of an experiment";
+        return "\n\nPACING: do not start every scene with words; let the video breathe in a few chosen places."
+                + " A scene object may get two optional number fields, in seconds:"
+                + " \"lead\" = the picture and its sound effects play alone before the words appear / the voice starts;"
+                + " \"hold\" = the picture stays after the words end."
+                + " Most scenes leave both out so the story keeps moving."
+                + " Use \"lead\": 1 to 2 on a scene that opens a big moment (" + moments + "), so its sound is heard first;"
+                + " use \"hold\": 0.5 to 1.5 after a strong line (a shocking fact, a loss, a triumph, the closing question)"
+                + " so it sinks in."
+                + " You may also add a few WORDLESS scenes: \"narration\": \"\" and \"duration\": 2 to 4 (seconds),"
+                + " a striking picture that shows the moment instead of telling it, almost always with one or two \"sfx\"."
+                + " At most one wordless scene per six scenes, never two in a row, never the first or the last scene;"
+                + " a wordless scene still needs a full imagePrompt."
+                + " " + budget
+                + " Example: {\"narration\": \"\", \"duration\": 3, \"imagePrompt\": \"...\", \"sfx\": [\"cavalry_charge\"]},"
+                + " {\"narration\": \"...\", \"lead\": 1.5, \"imagePrompt\": \"...\", \"sfx\": [\"battle_clash\"]}.";
+    }
+
+    /**
      * How narration is written in every niche. Digits are shown as-is in subtitles and slides; the voice step spells
      * them out (SpokenNumbers). Goes inside a .formatted() text, so "%" is written "%%".
      */

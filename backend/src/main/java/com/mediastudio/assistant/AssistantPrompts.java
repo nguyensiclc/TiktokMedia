@@ -122,7 +122,9 @@ final class AssistantPrompts {
               queueState QUEUED|PREPARING|READY|POSTING|POSTED|FAILED|null, scheduledAt, queueError, queueStep}
             Scene {id, narration (lời đọc / lời hiện trên hình), imagePrompt, mediaFile (hình/clip trong assets/), mediaSource,
               audioFile, audioDuration (giọng đã tạo), duration, customDuration,
-              sfx: tiếng hiệu ứng của cảnh, 0–2 key trong thư viện (GET /api/sfx), VD ["cavalry_charge","war_drums"]}
+              sfx: tiếng hiệu ứng của cảnh, 0–2 key trong thư viện (GET /api/sfx), VD ["cavalry_charge","war_drums"],
+              lead: số giây chỉ có hình + tiếng hiệu ứng trước khi lời hiện / giọng vào (0–5, bỏ trống = 0),
+              hold: số giây giữ hình sau khi hết lời (0–5); narration "" = cảnh không lời, dài đúng duration giây}
             TIẾNG HIỆU ỨNG: khi viết kịch bản, app tự chọn tiếng cho từng cảnh (kiếm chém, ngựa phi, trống trận, mưa tên…); \
               khi xuất video, tiếng được trộn nhỏ dưới giọng. Đổi tiếng của cảnh: sửa scenes[].sfx rồi PUT dự án và xuất lại; \
               to/nhỏ/tắt: sfxVolume. Loại nào thư viện chưa có file thì bị bỏ qua (log xuất video báo tên) → nhắc anh thêm \
@@ -141,7 +143,7 @@ final class AssistantPrompts {
               GET /api/projects/{id} — chi tiết đầy đủ.
             - POST /api/projects {name, aspect} — tạo dự án (trả Project).
             - PUT /api/projects/{id} — lưu: gửi lại TOÀN BỘ Project vừa GET sau khi sửa (name, aspect, topic, niche, styleBible, \
-              scriptMode, voiceScript, textStyle, crossfade, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration}]). \
+              scriptMode, voiceScript, textStyle, crossfade, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration,sfx,lead,hold}]). \
               Cảnh không có trong scenes sẽ bị xoá; thứ tự scenes = thứ tự cảnh.
             - DELETE /api/projects/{id} — xoá dự án (hỏi trước).
             - POST /api/projects/{id}/scenes/{sceneId}/duplicate — nhân đôi cảnh.

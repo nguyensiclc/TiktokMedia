@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { fileUrl, isVideo } from '../api'
 import { sfxKinds, loadSfxKinds, SFX_PER_SCENE } from '../sfx'
+import { silent, leadOf, holdOf, MAX_PAUSE } from '../timing'
 
 const props = defineProps({
   scene: Object,
@@ -33,6 +34,13 @@ function pick(kind, accept) {
 
 const words = computed(() => (props.scene.narration || '').trim().split(/\s+/).filter(Boolean).length)
 const shown = computed(() => (words.value ? Math.max(2, words.value / 3) : props.scene.duration || 4))
+const pauses = computed(() => leadOf(props.scene) + holdOf(props.scene))
+// Lead / hold: 0 clears it (sent as 0 so the server knows to clear it).
+function setPause(field, v) {
+  const n = Number(v)
+  props.scene[field] = Number.isFinite(n) && n > 0.05 ? Math.round(Math.min(MAX_PAUSE, n) * 10) / 10 : 0
+  emit('change')
+}
 const isLast = computed(() => props.index === props.total - 1)
 
 const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' }
@@ -114,11 +122,26 @@ function removeSfx(key) {
         </select>
       </div>
 
-      <div v-if="scriptMode" class="row actions">
-        <span class="muted">⏱ {{ words }} từ → {{ shown.toFixed(1) }}s (3 từ mỗi giây, tối thiểu 2s)</span>
+      <div v-if="silent(scene)" class="row actions pace">
+        <span class="muted">🎬 Cảnh không lời: chỉ hình + tiếng hiệu ứng, dài</span>
+        <input v-model.number="scene.duration" type="number" min="1" step="0.5" class="dur" @input="emit('change')" />
+        <span class="muted">s</span>
+      </div>
+      <div v-else class="row actions pace">
+        <span class="muted">Nhịp: chờ trước lời</span>
+        <input type="number" min="0" :max="MAX_PAUSE" step="0.1" class="dur" :value="leadOf(scene) || ''" placeholder="0"
+               title="Số giây chỉ có hình và tiếng hiệu ứng trước khi chữ hiện / giọng vào" @change="setPause('lead', $event.target.value)" />
+        <span class="muted">s · giữ hình sau lời</span>
+        <input type="number" min="0" :max="MAX_PAUSE" step="0.1" class="dur" :value="holdOf(scene) || ''" placeholder="0"
+               title="Số giây giữ hình sau khi hết lời" @change="setPause('hold', $event.target.value)" />
+        <span class="muted">s</span>
+      </div>
+
+      <div v-if="scriptMode && !silent(scene)" class="row actions">
+        <span class="muted">⏱ {{ words }} từ → {{ (shown + pauses).toFixed(1) }}s (3 từ mỗi giây, tối thiểu 2s{{ pauses ? ', cộng ' + pauses.toFixed(1) + 's chờ' : '' }})</span>
         <span v-if="!isLast && words" class="muted">· chữ kết thúc bằng "..."</span>
       </div>
-      <div v-else class="row actions">
+      <div v-else-if="!scriptMode && !silent(scene)" class="row actions">
         <button class="small" :disabled="busy || !scene.narration" @click="emit('voice')"><Icon name="mic" /> {{ scene.audioFile ? 'Tạo lại giọng' : 'Tạo giọng' }}</button>
         <button class="small" @click="pick('audio', 'audio/*')">⬆ Audio</button>
         <audio v-if="audioUrl" :src="audioUrl" controls class="grow" />
@@ -151,6 +174,7 @@ function removeSfx(key) {
 .actions { margin-top: 6px; }
 audio { height: 30px; min-width: 160px; }
 .dur { width: 70px; }
+.pace { gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; }
 .sfx { gap: 6px; align-items: center; font-size: 12px; flex-wrap: wrap; }
 .chip { display: inline-flex; align-items: center; gap: 4px; }
 .chip.missing { border-color: var(--warn); color: var(--warn); }

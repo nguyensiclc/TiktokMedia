@@ -25,6 +25,9 @@ spring:
         # Revalidate the UI on every load so a rebuilt app never shows a stale index.html.
         cachecontrol:
           no-cache: true
+        # The jar stores every file with the same fixed date (1980), so a Last-Modified check always answers 304
+        # and a browser keeps the old UI after a rebuild. UiEtagFilter sends a content ETag instead.
+        use-last-modified: false
 
 logging:
   level:

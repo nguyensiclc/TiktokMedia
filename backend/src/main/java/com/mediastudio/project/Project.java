@@ -268,12 +268,27 @@ public class Project {
      */
     public double sceneDuration(Scene s, boolean audioPresent) {
         double fixed = s.duration == null || s.duration <= 0 ? 4.0 : s.duration;
+        boolean custom = s.customDuration != null && s.customDuration > 0.2;
+        // A silent scene (picture + sound effects only) lasts its set length.
+        if (s.silent()) return custom ? s.customDuration : fixed;
+        double pauses = s.leadSeconds() + s.holdSeconds();
         boolean voice = !scriptMode && audioPresent && s.audioDuration != null;
-        double auto = voice ? s.audioDuration + 0.3 : scriptMode ? Scene.scriptSeconds(s.narration, fixed) : fixed;
-        if (s.customDuration != null && s.customDuration > 0.2) {
-            return voice ? Math.max(s.customDuration, s.audioDuration + 0.3) : s.customDuration;
+        double words = voice ? s.audioDuration + 0.3 : scriptMode ? Scene.scriptSeconds(s.narration, fixed) : fixed;
+        if (custom) {
+            if (voice) return Math.max(s.customDuration, pauses + words);
+            return pauses > 0 ? Math.max(s.customDuration, pauses + 0.5) : s.customDuration;
         }
-        return auto;
+        return pauses + words;
+    }
+
+    /**
+     * When the words of a scene are on screen / the voice speaks, as {start, end} seconds inside a scene of
+     * {@code dur} seconds: from its lead to {@code dur} minus its hold (never shorter than 0.5 s).
+     */
+    public static double[] wordsWindow(Scene s, double dur) {
+        double start = Math.min(s.leadSeconds(), Math.max(0, dur - 0.5));
+        double end = Math.max(start + 0.5, dur - s.holdSeconds());
+        return new double[]{start, Math.min(dur, end)};
     }
 
     public Scene scene(String sceneId) {

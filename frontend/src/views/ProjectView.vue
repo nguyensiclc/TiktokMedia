@@ -3,6 +3,7 @@ import { ref, computed, watch as vueWatch, onMounted, onBeforeUnmount } from 'vu
 import { useRouter } from 'vue-router'
 import { api, fileUrl } from '../api'
 import { ask } from '../confirm'
+import { sceneDuration } from '../timing'
 import SceneCard from '../components/SceneCard.vue'
 import JobLog from '../components/JobLog.vue'
 import CharacterRefs from '../components/CharacterRefs.vue'
@@ -125,18 +126,9 @@ const next = computed(() => {
 })
 
 const busyScenes = computed(() => new Set(running.value.map((j) => j.sceneId).filter(Boolean)))
-// Same rule as the backend: script mode shows each scene for words / 3 seconds (at least 2s).
-const scriptSeconds = (t, fallback) => {
-  const w = (t || '').trim().split(/\s+/).filter(Boolean).length
-  return w ? Math.max(2, w / 3) : fallback
-}
+// Same rules as the backend (timing.js): words, voice, pauses before / after the words, wordless scenes.
 const totalDuration = computed(() =>
-  (project.value?.scenes || []).reduce((t, s) => {
-    const voice = !project.value.scriptMode && s.audioFile && s.audioDuration
-    if (s.customDuration > 0.2) return t + (voice ? Math.max(s.customDuration, s.audioDuration + 0.3) : s.customDuration)
-    if (project.value.scriptMode) return t + scriptSeconds(s.narration, s.duration || 4)
-    return t + (s.audioFile ? (s.audioDuration || 0) + 0.3 : s.duration || 4)
-  }, 0)
+  (project.value?.scenes || []).reduce((t, s) => t + sceneDuration(project.value, s), 0)
 )
 
 async function load() {

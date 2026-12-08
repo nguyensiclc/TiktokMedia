@@ -29,6 +29,38 @@ public class Scene {
     public Double duration = 4.0;
     /** Length set by hand in the editor (seconds); null = automatic (audio length, or words / 3 in script mode). */
     public Double customDuration;
+    /**
+     * Seconds of picture and sound effects alone before the words appear / the voice starts (null = 0), so a scene
+     * can open on its sound (a charge, a storm) instead of always starting with the narration.
+     */
+    public Double lead;
+    /** Seconds the picture stays after the words / voice end (null = 0), to let a strong line sink in. */
+    public Double hold;
+    /** Longest lead or hold. */
+    public static final double MAX_PAUSE = 5.0;
+
+    /** A lead / hold value made safe: 0..{@link #MAX_PAUSE}, rounded to 0.1 s; null or 0 become null. */
+    public static Double pause(Double v) {
+        if (v == null || v.isNaN() || v <= 0.05) return null;
+        return Math.round(Math.min(MAX_PAUSE, v) * 10) / 10.0;
+    }
+
+    /** A scene with no words: only the picture and its sound effects (no voice, no text). */
+    public boolean silent() {
+        return narration == null || narration.isBlank();
+    }
+
+    /** Seconds before the words start (0 for a silent scene). */
+    public double leadSeconds() {
+        Double v = silent() ? null : pause(lead);
+        return v == null ? 0 : v;
+    }
+
+    /** Seconds after the words end (0 for a silent scene). */
+    public double holdSeconds() {
+        Double v = silent() ? null : pause(hold);
+        return v == null ? 0 : v;
+    }
     /** Reading pace in script mode: 3 words per second. */
     public static final double WORDS_PER_SECOND = 3.0;
     /** Shortest scene in script mode, so the text can fade in and out. */
