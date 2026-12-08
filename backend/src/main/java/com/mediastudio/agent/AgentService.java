@@ -54,6 +54,20 @@ public class AgentService {
     /** Words per scene above which a narrated TikTok video risks running past its length (voice ≈ 3.3 words/s). */
     static final int MAX_NARRATION_WORDS = 30;
 
+    /** Shortest and longest wordless scene the script may ask for. */
+    static final double SILENT_MIN = 2.0, SILENT_MAX = 6.0;
+
+    /** Reads a storyboard scene's optional "lead", "hold" and, for a wordless scene, "duration" (seconds). */
+    static void readPacing(Scene s, JsonNode n) {
+        if (s.silent()) {
+            double d = n.path("duration").asDouble(3.0);
+            s.duration = Math.max(SILENT_MIN, Math.min(SILENT_MAX, Double.isNaN(d) ? 3.0 : d));
+            return;
+        }
+        if (n.has("lead")) s.lead = Scene.pause(n.path("lead").asDouble(0));
+        if (n.has("hold")) s.hold = Scene.pause(n.path("hold").asDouble(0));
+    }
+
     /**
      * A warning for the job log when narration lines are too long for a ~160-second video, or null when they fit:
      * names the scenes over {@link #MAX_NARRATION_WORDS} words and the estimated length.
@@ -61,16 +75,19 @@ public class AgentService {
     static String longNarrationWarning(List<Scene> scenes) {
         List<Integer> longOnes = new ArrayList<>();
         int total = 0;
+        double pauses = 0;       // leads, holds and wordless scenes also make the video longer
         for (int i = 0; i < scenes.size(); i++) {
-            String t = scenes.get(i).narration == null ? "" : scenes.get(i).narration.trim();
+            Scene s = scenes.get(i);
+            String t = s.narration == null ? "" : s.narration.trim();
             int w = t.isEmpty() ? 0 : t.split("\\s+").length;
             total += w;
+            pauses += s.silent() ? (s.duration == null ? 4.0 : s.duration) : s.leadSeconds() + s.holdSeconds();
             if (w > MAX_NARRATION_WORDS) longOnes.add(i + 1);
         }
-        double seconds = total / 3.3;
+        double seconds = total / 3.3 + pauses;
         if (longOnes.isEmpty() && seconds <= Project.VIDEO_TARGET_SECONDS + 10) return null;
         return String.format(java.util.Locale.ROOT,
-                "  ⚠ Lời đọc dài: %d chữ ≈ %.0f giây giọng đọc (nên khoảng %d giây)%s. Rút gọn lời trước khi tạo giọng.",
+                "  ⚠ Lời đọc dài: %d chữ ≈ %.0f giây video kể cả khoảng chờ và cảnh không lời (nên khoảng %d giây)%s. Rút gọn lời trước khi tạo giọng.",
                 total, seconds, Project.VIDEO_TARGET_SECONDS,
                 longOnes.isEmpty() ? "" : "; cảnh quá " + MAX_NARRATION_WORDS + " chữ: " + longOnes);
     }
@@ -241,7 +258,10 @@ public class AgentService {
 
             if (!p.characters.isEmpty()) ctx.log("  dùng " + p.characters.size() + " nhân vật tham chiếu");
             AgentPrompts.Series series = p.slides ? null : AgentPrompts.Series.of(p.seriesPart, p.seriesParts, p.seriesPlan);
-            claude.runWriting(AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche, series),
+            String prompt = AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche, series);
+            // Slides are still pictures with their text: pauses and wordless scenes only make sense in a video.
+            if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche);
+            claude.runWriting(prompt,
                     AgentPrompts.system(p), dir, tools,
                     p.characters.stream().anyMatch(c -> c.file != null && !c.file.isBlank()), ai, model, ctx);
 
@@ -261,6 +281,7 @@ public class AgentService {
                 List<String> sfx = new ArrayList<>();
                 n.path("sfx").forEach(k -> sfx.add(k.asText("")));
                 s.sfx = com.mediastudio.render.SfxLibrary.clean(sfx);
+                if (!p.slides) readPacing(s, n);
                 if (modern) {
                     var w = new RefPhotoService.Want(n.path("photoUrl").asText(""), n.path("photoPage").asText(""));
                     if (!w.isEmpty()) photoWants.put(s.id, w);

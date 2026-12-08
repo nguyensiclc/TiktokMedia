@@ -378,6 +378,9 @@ public class RenderService {
             if (media != null && !Files.exists(media)) media = null;
 
             double dur = p.sceneDuration(s, audio != null);
+            // When the words show / the voice speaks inside the scene: after its lead, until its hold.
+            double[] win = Project.wordsWindow(s, dur);
+            boolean paused = win[0] > 0.001 || win[1] < dur - 0.001;
             boolean lastScene = i == p.scenes.size() - 1;
             // Video length of the segment: the scene plus the crossfade tail (and 2 spare frames so it is never short).
             double vdur = xf > 0 && !lastScene ? dur + xf + 2.0 / FPS : dur;
@@ -403,6 +406,7 @@ public class RenderService {
                     + "|kb=" + p.kenBurns + "|script=" + p.scriptMode + "|ts=" + p.textStyle
                     + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
                     + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text
+                    + (paused ? String.format(Locale.ROOT, "|win=%.3f,%.3f", win[0], win[1]) : "")
                     + (sfx.isEmpty() ? "" : "|sfx=" + sfxFp + String.format(Locale.ROOT, "%.3f", sfxVol)));
             Path cached = cache.resolve("seg-" + key + ".mp4");
             used.add(cached.getFileName().toString());
@@ -418,11 +422,13 @@ public class RenderService {
             }
             built++;
             String seg = String.format("seg-%03d.mp4", i);
-            ctx.log(String.format(Locale.ROOT, "▶ Cảnh %d/%d (%.1fs)%s%s", i + 1, p.scenes.size(), dur,
+            ctx.log(String.format(Locale.ROOT, "▶ Cảnh %d/%d (%.1fs)%s%s%s", i + 1, p.scenes.size(), dur,
                     media == null ? " — không có hình, dùng nền đen" : "",
-                    p.scriptMode ? (p.bottomSubtitles() ? " — phụ đề dưới đáy" : " — chữ script trên hình")
+                    s.silent() ? " — cảnh không lời (chỉ hình" + (sfx.isEmpty() ? ")" : " + tiếng hiệu ứng)")
+                            : p.scriptMode ? (p.bottomSubtitles() ? " — phụ đề dưới đáy" : " — chữ script trên hình")
                             : audio == null ? " — không có giọng"
-                            : text.isEmpty() ? "" : p.bottomSubtitles() ? " — giọng đọc + phụ đề dưới đáy" : " — giọng đọc + chữ trên hình"));
+                            : text.isEmpty() ? "" : p.bottomSubtitles() ? " — giọng đọc + phụ đề dưới đáy" : " — giọng đọc + chữ trên hình",
+                    !paused ? "" : String.format(Locale.ROOT, " — lời từ %.1fs đến %.1fs", win[0], win[1])));
 
             // Bottom subtitles: one PNG per phrase, each shown during its share of the scene.
             List<Path> subs = new ArrayList<>();
@@ -430,7 +436,10 @@ public class RenderService {
             if (!text.isEmpty() && p.bottomSubtitles()) {
                 try {
                     List<String> phrases = SubtitleCard.phrases(text, SubtitleCard.MAX_CHARS);
-                    subTimes = SubtitleCard.timings(phrases, dur);
+                    subTimes = new ArrayList<>();
+                    for (double[] st : SubtitleCard.timings(phrases, win[1] - win[0])) {
+                        subTimes.add(new double[]{st[0] + win[0], st[1] + win[0]});
+                    }
                     for (String ph : phrases) {
                         Path png = subtitle(p, ph);
                         used.add(png.getFileName().toString());
@@ -498,9 +507,10 @@ public class RenderService {
                 vgraph = fc.toString();
             } else if (overlay != null) {
                 a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", overlay.toString()));
-                double f = Math.min(0.4, dur / 4);
-                vgraph = "[0:v]" + vf + "[bg];[" + (nextInput++) + ":v]format=rgba,fade=t=in:st=0:d=" + f + ":alpha=1,fade=t=out:st="
-                        + String.format(Locale.ROOT, "%.3f", dur - f) + ":d=" + f + ":alpha=1[ov];"
+                double f = Math.min(0.4, (win[1] - win[0]) / 4);
+                vgraph = "[0:v]" + vf + "[bg];[" + (nextInput++) + ":v]format=rgba,fade=t=in:st="
+                        + String.format(Locale.ROOT, "%.3f", win[0]) + ":d=" + f + ":alpha=1,fade=t=out:st="
+                        + String.format(Locale.ROOT, "%.3f", win[1] - f) + ":d=" + f + ":alpha=1[ov];"
                         + "[bg][ov]overlay=0:0:format=auto,format=yuv420p[v]";
             }
             String agraph = null;
@@ -510,14 +520,16 @@ public class RenderService {
                     a.addAll(List.of("-stream_loop", "-1", "-i", f.toString()));
                     idx.add(nextInput++);
                 }
-                agraph = sfxGraph(idx, sfxVol, dur);
+                agraph = sfxGraph(idx, sfxVol, dur, audio != null ? win[0] : 0);
             }
+            // The voice waits for the scene's lead.
+            String voiceAf = (audio != null ? voiceDelay(win[0]) : "") + "apad";
             if (vgraph == null && agraph == null) {
-                a.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-af", "apad"));
+                a.addAll(List.of("-map", "0:v:0", "-map", "1:a:0", "-vf", vf, "-af", voiceAf));
             } else {
                 String fc = (vgraph != null ? vgraph : "[0:v]" + vf + "[v]") + (agraph != null ? ";" + agraph : "");
                 a.addAll(List.of("-filter_complex", fc, "-map", "[v]", "-map", agraph != null ? "[a]" : "1:a:0"));
-                if (agraph == null) a.addAll(List.of("-af", "apad"));
+                if (agraph == null) a.addAll(List.of("-af", voiceAf));
             }
             a.addAll(List.of(
                     "-t", String.format(Locale.ROOT, "%.3f", vdur),
@@ -617,11 +629,16 @@ public class RenderService {
      * then dips while the voice speaks and is mixed under it. Output label [a]; the caller cuts it with -t.
      */
     static String sfxGraph(List<Integer> inputs, double vol, double dur) {
+        return sfxGraph(inputs, vol, dur, 0);
+    }
+
+    /** Same, with the voice starting {@code voiceStart} seconds into the scene (its lead). */
+    static String sfxGraph(List<Integer> inputs, double vol, double dur, double voiceStart) {
         String fmt = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo";
         double fin = Math.min(0.3, dur / 6), fout = Math.min(0.6, dur / 4);
         // Two effects together are each a little softer so the sum stays about as loud as one.
         double each = inputs.size() > 1 ? vol * 0.75 : vol;
-        StringBuilder g = new StringBuilder("[1:a]" + fmt + ",apad[vo];");
+        StringBuilder g = new StringBuilder("[1:a]" + fmt + "," + voiceDelay(voiceStart) + "apad[vo];");
         for (int k = 0; k < inputs.size(); k++) {
             g.append(String.format(Locale.ROOT, "[%d:a]%s,volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.3f:d=%.2f[x%d];",
                     inputs.get(k), fmt, each, fin, Math.max(0, dur - fout), fout, k));
@@ -634,6 +651,12 @@ public class RenderService {
         g.append("[vo]asplit=2[v1][v2];[sx][v1]sidechaincompress=threshold=0.02:ratio=4:attack=20:release=500[sd];")
                 .append("[v2][sd]amix=inputs=2:duration=first:normalize=0:dropout_transition=0[a]");
         return g.toString();
+    }
+
+    /** "adelay=…:all=1," holding the voice back {@code seconds}, or "" when it starts at once. */
+    static String voiceDelay(double seconds) {
+        long ms = Math.round(seconds * 1000);
+        return ms <= 0 ? "" : "adelay=" + ms + ":all=1,";
     }
 
     /** The scene's voice file, or null in script mode / when it has none or the file is gone. */
@@ -831,7 +854,9 @@ public class RenderService {
         for (int i = 0; i < scenes.size(); i++) {
             String text = scenes.get(i).narration == null ? "" : scenes.get(i).narration.trim();
             if (text.isEmpty()) continue;
-            double start = timeline.get(i)[0], end = timeline.get(i)[1];
+            // Only while the words are on screen / spoken: after the scene's lead, before its hold.
+            double[] win = Project.wordsWindow(scenes.get(i), timeline.get(i)[1] - timeline.get(i)[0]);
+            double start = timeline.get(i)[0] + win[0], end = timeline.get(i)[0] + win[1];
             if (p.bottomSubtitles()) {
                 List<String> ph = SubtitleCard.phrases(text, SubtitleCard.MAX_CHARS);
                 List<double[]> tm = SubtitleCard.timings(ph, end - start);

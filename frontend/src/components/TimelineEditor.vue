@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { api, fileUrl, isVideo } from '../api'
 import { ask } from '../confirm'
+import { words, silent, leadOf, holdOf, sceneDuration, wordsWindow, MAX_PAUSE } from '../timing'
 
 /**
  * Timeline editor embedded in the project page: scenes, script text, voice and music on one time axis with a live
@@ -34,17 +35,8 @@ const audioEl = ref(null)
 const musicEl = ref(null)
 const musicLen = ref(0)
 
-// ---------- timing (same rules as the server) ----------
-const words = (s) => (s.narration || '').trim().split(/\s+/).filter(Boolean).length
-function dur(s, ignoreCustom = false) {
-  const p = project.value
-  const fixed = s.duration > 0 ? s.duration : 4
-  const voice = !p.scriptMode && s.audioFile && s.audioDuration
-  const w = words(s)
-  const auto = voice ? s.audioDuration + 0.3 : p.scriptMode ? (w ? Math.max(2, w / 3) : fixed) : fixed
-  if (!ignoreCustom && s.customDuration > 0.2) return voice ? Math.max(s.customDuration, s.audioDuration + 0.3) : s.customDuration
-  return auto
-}
+// ---------- timing (same rules as the server, see timing.js) ----------
+const dur = (s, ignoreCustom = false) => sceneDuration(project.value, s, ignoreCustom)
 const autoDur = (s) => dur(s, true)
 
 const items = computed(() => {
@@ -64,6 +56,14 @@ const curIdx = computed(() => {
   return k < 0 ? arr.length - 1 : k
 })
 const cur = computed(() => items.value[curIdx.value]?.s || null)
+// The words of the current scene are only on screen between its lead and its hold.
+const wordsOn = computed(() => {
+  const it = items.value[curIdx.value]
+  if (!it) return false
+  const [a, b] = wordsWindow(it.s, it.d)
+  const local = t.value - it.start
+  return local >= a - 1e-6 && local <= b + 1e-6
+})
 const selected = computed(() => project.value?.scenes.find((s) => s.id === sel.value) || null)
 const selItem = computed(() => items.value.find((x) => x.s.id === sel.value) || null)
 
@@ -187,6 +187,12 @@ async function makeVoice(s) {
     es.onerror = done
   } catch (e) { error.value = e.message }
 }
+// Lead / hold of a scene: 0 clears it (sent as 0 so the server knows to clear it).
+const pauseSet = (s, field, v) => {
+  const n = Number(v)
+  s[field] = Number.isFinite(n) && n > 0.05 ? Math.round(Math.min(MAX_PAUSE, n) * 10) / 10 : 0
+  changed()
+}
 const customSet = (s, v) => {
   const n = Number(v)
   s.customDuration = n > 0.2 ? Math.round(n * 10) / 10 : null
@@ -258,18 +264,23 @@ function onRulerClick(e) {
 // ---------- playback ----------
 let raf = 0
 let last = 0
-function syncMedia() {
+// The voice of a scene starts after its lead: until then it waits here (index of the scene).
+let voiceWaiting = -1
+function startVoice(it) {
   const a = audioEl.value
+  voiceWaiting = -1
+  if (!a) return
+  a.pause()
+  if (!it || project.value.scriptMode || !audio(it.s)) return
+  const local = t.value - it.start - wordsWindow(it.s, it.d)[0]
+  if (local < 0) { voiceWaiting = it.i; return }
+  a.src = audio(it.s)
+  a.currentTime = local
+  a.play().catch(() => {})
+}
+function syncMedia() {
   const m = musicEl.value
-  const it = items.value[curIdx.value]
-  if (a) {
-    a.pause()
-    if (it && !project.value.scriptMode && audio(it.s)) {
-      a.src = audio(it.s)
-      a.currentTime = Math.max(0, t.value - it.start)
-      a.play().catch(() => {})
-    }
-  }
+  startVoice(items.value[curIdx.value])
   if (m && musicUrl.value) {
     const start = project.value.musicStart || 0
     const len = musicLen.value || 0
@@ -289,6 +300,7 @@ function play() {
 }
 function stop() {
   playing.value = false
+  voiceWaiting = -1
   cancelAnimationFrame(raf)
   audioEl.value?.pause()
   musicEl.value?.pause()
@@ -298,6 +310,10 @@ function tick(now) {
   last = now
   t.value = Math.min(total.value, t.value + dt)
   if (t.value >= total.value) { stop(); return }
+  if (voiceWaiting >= 0 && voiceWaiting === curIdx.value) {
+    const it = items.value[curIdx.value]
+    if (t.value - it.start >= wordsWindow(it.s, it.d)[0]) startVoice(it)
+  }
   raf = requestAnimationFrame(tick)
 }
 const toggle = () => (playing.value ? stop() : play())
@@ -305,12 +321,7 @@ const toggle = () => (playing.value ? stop() : play())
 watch(curIdx, (i, o) => {
   if (!playing.value || i === o || i < 0) return
   sel.value = items.value[i].s.id
-  const a = audioEl.value
-  const it = items.value[i]
-  if (a) {
-    a.pause()
-    if (!project.value.scriptMode && audio(it.s)) { a.src = audio(it.s); a.currentTime = 0; a.play().catch(() => {}) }
-  }
+  startVoice(items.value[i])
 })
 function onKey(e) {
   const tag = (e.target?.tagName || '').toLowerCase()
@@ -356,7 +367,7 @@ const width = computed(() => Math.max(300, total.value * zoom.value + 60))
             <video v-if="cur.mediaFile && isVideo(cur.mediaFile)" :src="media(cur)" muted preload="metadata" />
             <img v-else-if="cur.mediaFile" :src="media(cur)" />
             <div v-else class="noimg muted">Cảnh chưa có hình</div>
-            <img v-if="overlayUrl(cur, curIdx)" class="ov" :src="overlayUrl(cur, curIdx)" />
+            <img v-if="overlayUrl(cur, curIdx) && wordsOn" class="ov" :src="overlayUrl(cur, curIdx)" />
           </template>
         </div>
         <div class="row controls">
@@ -385,7 +396,22 @@ const width = computed(() => Math.max(300, total.value * zoom.value + 60))
           <div class="field" style="margin-top:10px">
             <label>{{ project.scriptMode ? 'Chữ trên hình (script)' : 'Lời thoại' }}</label>
             <textarea v-model="selected.narration" rows="4" @input="changed" />
-            <div class="muted small">{{ words(selected) }} từ<span v-if="project.scriptMode"> · tự động {{ autoDur(selected).toFixed(1) }}s (3 từ/giây)</span></div>
+            <div class="muted small">{{ words(selected) }} từ<span v-if="project.scriptMode && !silent(selected)"> · tự động {{ autoDur(selected).toFixed(1) }}s (3 từ/giây)</span></div>
+          </div>
+
+          <div class="field">
+            <label>Nhịp của lời</label>
+            <div v-if="silent(selected)" class="muted small">Cảnh không lời: chỉ có hình và tiếng hiệu ứng, dài đúng "Độ dài cảnh" bên dưới.</div>
+            <div v-else class="row pace">
+              <span class="muted small">Chờ trước lời</span>
+              <input type="number" min="0" :max="MAX_PAUSE" step="0.1" :value="leadOf(selected) || ''" placeholder="0"
+                     @change="pauseSet(selected, 'lead', $event.target.value)" />
+              <span class="muted small">s · giữ hình sau lời</span>
+              <input type="number" min="0" :max="MAX_PAUSE" step="0.1" :value="holdOf(selected) || ''" placeholder="0"
+                     @change="pauseSet(selected, 'hold', $event.target.value)" />
+              <span class="muted small">s</span>
+            </div>
+            <div v-if="!silent(selected)" class="muted small">Trong lúc chờ chỉ có hình và tiếng hiệu ứng; chữ/giọng vào sau. Để trống lời thoại để có cảnh không lời.</div>
           </div>
 
           <div class="field">
@@ -454,19 +480,22 @@ const width = computed(() => Math.max(300, total.value * zoom.value + 60))
             </div>
 
             <div class="track">
-              <div v-for="it in items" :key="it.s.id" class="blk txt" :class="{ on: it.s.id === sel }"
-                   :style="{ left: it.start * zoom + 'px', width: Math.max(8, it.d * zoom - 2) + 'px' }"
+              <div v-for="it in items" :key="it.s.id" class="blk txt" :class="{ on: it.s.id === sel, none: silent(it.s) }"
+                   :style="silent(it.s) ? { left: it.start * zoom + 'px', width: Math.max(8, it.d * zoom - 2) + 'px' }
+                     : { left: (it.start + wordsWindow(it.s, it.d)[0]) * zoom + 'px',
+                         width: Math.max(8, (wordsWindow(it.s, it.d)[1] - wordsWindow(it.s, it.d)[0]) * zoom - 2) + 'px' }"
                    @click="selectAndSeek(it)">
-                <span>{{ it.s.narration || '(trống)' }}</span>
+                <span>{{ silent(it.s) ? '(cảnh không lời)' : it.s.narration }}</span>
               </div>
             </div>
 
             <div class="track">
               <template v-if="!project.scriptMode">
                 <div v-for="it in items" :key="it.s.id" class="blk aud" :class="{ none: !it.s.audioFile, on: it.s.id === sel }"
-                     :style="{ left: it.start * zoom + 'px', width: Math.max(8, (it.s.audioFile ? Math.min(it.d, (it.s.audioDuration || it.d) + 0.3) : it.d) * zoom - 2) + 'px' }"
+                     :style="{ left: (it.start + wordsWindow(it.s, it.d)[0]) * zoom + 'px',
+                               width: Math.max(8, (it.s.audioFile ? Math.min(it.d - wordsWindow(it.s, it.d)[0], (it.s.audioDuration || it.d) + 0.3) : it.d) * zoom - 2) + 'px' }"
                      @click="selectAndSeek(it)">
-                  <span><Icon v-if="it.s.audioFile" name="mic" :size="12" /> {{ it.s.audioFile ? (it.s.audioDuration || 0).toFixed(1) + 's' : 'chưa có giọng' }}</span>
+                  <span><Icon v-if="it.s.audioFile" name="mic" :size="12" /> {{ it.s.audioFile ? (it.s.audioDuration || 0).toFixed(1) + 's' : silent(it.s) ? 'không lời' : 'chưa có giọng' }}</span>
                 </div>
               </template>
               <div v-else class="blk off" :style="{ left: 0, width: total * zoom + 'px' }"><span>Chế độ script: không dùng giọng</span></div>
@@ -531,10 +560,13 @@ const width = computed(() => Math.max(300, total.value * zoom.value + 60))
 .blk.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
 .handle { position: absolute; right: 0; top: 0; bottom: 0; width: 9px; cursor: ew-resize; background: rgba(124,92,255,.6); }
 .blk.txt { background: color-mix(in srgb, var(--accent-2) 16%, var(--panel-2)); cursor: pointer; }
+.blk.txt.none { background: transparent; border-style: dashed; color: var(--muted); font-style: italic; }
 .blk.aud { background: color-mix(in srgb, var(--ok) 22%, var(--panel-2)); cursor: pointer; }
 .blk.aud.none { background: repeating-linear-gradient(45deg, var(--panel-2), var(--panel-2) 6px, var(--bg) 6px, var(--bg) 12px); color: var(--muted); }
 .blk.mus { background: color-mix(in srgb, var(--warn) 24%, var(--panel-2)); }
 .blk.off { background: var(--bg); color: var(--muted); border-style: dashed; }
+.pace { gap: 6px; align-items: center; flex-wrap: wrap; }
+.pace input { width: 70px; }
 .playhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d6d; pointer-events: none; z-index: 8; }
 
 @media (max-width: 820px) {
