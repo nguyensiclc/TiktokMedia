@@ -260,7 +260,7 @@ public class AgentService {
             AgentPrompts.Series series = p.slides ? null : AgentPrompts.Series.of(p.seriesPart, p.seriesParts, p.seriesPlan);
             String prompt = AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche, series);
             // Slides are still pictures with their text: pauses and wordless scenes only make sense in a video.
-            if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche);
+            if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche, count);
             claude.runWriting(prompt,
                     AgentPrompts.system(p), dir, tools,
                     p.characters.stream().anyMatch(c -> c.file != null && !c.file.isBlank()), ai, model, ctx);
