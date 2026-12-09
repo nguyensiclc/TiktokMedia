@@ -39,7 +39,11 @@ public class AutopilotController {
         List<String> topics = Arrays.stream(String.valueOf(body.getOrDefault("topics", "")).split("\\R"))
                 .map(String::trim).filter(t -> !t.isEmpty()).toList();
         if (topics.isEmpty()) throw new IllegalArgumentException("Hãy nhập ít nhất một chủ đề");
-        boolean yt = "youtube".equals(body.get("target"));
+        Object target = body.get("target");
+        if (!"youtube".equals(target) && !"tiktok".equals(target)) {
+            throw new IllegalArgumentException("Hãy chọn loại bài: list ảnh TikTok hoặc video YouTube");
+        }
+        boolean yt = "youtube".equals(target);
         String visibility = String.valueOf(body.getOrDefault("youtubeVisibility", "PRIVATE"));
         if (yt && (!YoutubeService.VISIBILITY.contains(visibility) || "SCHEDULE".equals(visibility))) {
             throw new IllegalArgumentException("Chế độ YouTube không hợp lệ");
@@ -68,6 +72,7 @@ public class AutopilotController {
                 pr.topic = topic;
                 pr.niche = n;
                 pr.slideRatio = "3:4";
+                pr.kind = yt ? "youtube-video" : "tiktok-slides";
                 if (yt) {
                     pr.queueTarget = "youtube";
                     pr.queueYoutubeVisibility = visibility;

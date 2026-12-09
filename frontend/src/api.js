@@ -24,7 +24,7 @@ export const api = {
 
   projects: () => api.get('/api/projects'),
   project: (id) => api.get(`/api/projects/${id}`),
-  createProject: (name, aspect) => api.post('/api/projects', { name, aspect }),
+  createProject: (name, aspect, kind) => api.post('/api/projects', { name, aspect, kind }),
   saveProject: (p) => api.put(`/api/projects/${p.id}`, p),
   deleteProject: (id) => api.del(`/api/projects/${id}`),
 

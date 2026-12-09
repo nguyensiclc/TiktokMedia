@@ -68,7 +68,7 @@ const selected = computed(() => project.value?.scenes.find((s) => s.id === sel.v
 const selItem = computed(() => items.value.find((x) => x.s.id === sel.value) || null)
 
 const aspect = computed(() => {
-  const a = project.value?.aspect || '16:9'
+  const a = project.value?.aspect || '9:16'
   const [w, h] = a.split(':').map(Number)
   return { w, h }
 })

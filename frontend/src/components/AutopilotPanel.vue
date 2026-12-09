@@ -6,7 +6,7 @@ import { confirmNoDuplicates } from '../dupes'
 /** Adds topics to the posts list: one new project per topic, posted at the chosen times by the background queue. */
 const emit = defineEmits(['added', 'error'])
 const topics = ref('')
-const target = ref('tiktok') // tiktok = swipe photos; youtube = narrated video uploaded through YouTube Studio
+const target = ref(null) // no default: tiktok = swipe photos, youtube = narrated video; the user confirms one
 const ytVisibility = ref('PRIVATE')
 const niche = ref('history')
 const scenes = ref(34)
@@ -72,6 +72,7 @@ function pickTarget(t) {
 }
 
 async function add() {
+  if (!target.value) { emit('error', 'Hãy chọn loại bài trước khi thêm'); return }
   busy.value = true
   try {
     if (!(await confirmNoDuplicates(list.value))) return
@@ -96,12 +97,14 @@ async function add() {
   <div class="panel add">
     <h3><Icon name="plus" /> Thêm bài vào danh sách đăng</h3>
     <div class="opts">
-      <span class="muted small">Đăng lên</span>
-      <div class="seg" role="radiogroup" aria-label="Đăng lên">
-        <label :class="{ on: !yt }"><input type="radio" name="add-target" :checked="!yt" @change="pickTarget('tiktok')" /> TikTok · ảnh lướt</label>
-        <label :class="{ on: yt }"><input type="radio" name="add-target" :checked="yt" @change="pickTarget('youtube')" /> YouTube · video</label>
+      <span class="muted small">Chọn loại bài</span>
+      <div class="seg" role="radiogroup" aria-label="Loại bài">
+        <label :class="{ on: target === 'tiktok' }"><input type="radio" name="add-target" :checked="target === 'tiktok'" @change="pickTarget('tiktok')" /> List ảnh TikTok</label>
+        <label class="off" title="Video TikTok chưa có trong danh sách đăng tự động: tạo bằng Dự án thủ công"><input type="radio" name="add-target" disabled /> Video TikTok</label>
+        <label :class="{ on: yt }"><input type="radio" name="add-target" :checked="yt" @change="pickTarget('youtube')" /> Video YouTube</label>
       </div>
     </div>
+    <template v-if="target">
     <p v-if="!yt" class="muted small">
       Mỗi dòng một chủ đề. App tự tạo dự án, viết kịch bản, tạo hình bằng Flow, xuất ảnh 3:4, viết caption, rồi đăng
       lên TikTok: lưu vào bản nháp ngay khi xong, hoặc đăng đúng giờ hẹn.
@@ -162,6 +165,8 @@ async function add() {
       </span>
       <button class="primary" :disabled="!list.length || busy" @click="add"><Icon name="plus" /> Thêm vào danh sách</button>
     </div>
+    </template>
+    <p v-else class="muted small">Chọn một loại bài để tiếp tục. Video TikTok chưa có trong danh sách đăng: hãy tạo bằng "Dự án thủ công".</p>
   </div>
 </template>
 
@@ -172,6 +177,7 @@ async function add() {
 .opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 8px; background: var(--fill); }
 .seg label { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 6px; font-size: 13px; cursor: pointer; margin: 0; }
+.seg label.off { opacity: .45; cursor: not-allowed; }
 .seg label.on { background: var(--panel); box-shadow: 0 1px 2px rgba(0, 0, 0, .14), 0 0 0 .5px rgba(0, 0, 0, .06); font-weight: 600; }
 .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
 .seg label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

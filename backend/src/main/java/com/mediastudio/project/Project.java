@@ -7,8 +7,8 @@ import java.util.List;
 public class Project {
     public String id;
     public String name;
-    /** 16:9, 9:16 or 1:1 */
-    public String aspect = "16:9";
+    /** 9:16 (default: every video, TikTok and YouTube alike, is vertical), 16:9 or 1:1 */
+    public String aspect = "9:16";
     /** Slow zoom on still images. */
     public boolean kenBurns = true;
     public String topic = "";
@@ -62,6 +62,27 @@ public class Project {
             + "big round head, large sparkling expressive eyes, small rounded body, soft pastel-rich colours, "
             + "smooth clean shading, lighting and palette following each scene mood, toy-like charm, detailed but simple backgrounds";
     public String niche = "history";
+
+    /** The three kinds of post the user makes; one is confirmed before a new project is created. */
+    public static final java.util.Set<String> KINDS = java.util.Set.of("tiktok-slides", "tiktok-video", "youtube-video");
+    /** tiktok-slides (swipe photos 3:4), tiktok-video (narrated, under 3 minutes), youtube-video (long narrated); null = older project. */
+    public String kind;
+
+    /**
+     * Sets up a new project for one of {@link #KINDS}: every kind is 9:16 (swipe photos are exported 3:4).
+     * tiktok-slides = words on the pictures, no voice; tiktok-video = narrated, TikTok's 3-minute limit;
+     * youtube-video = a long narrated explainer with subtitles at the bottom and crossfades.
+     */
+    public void applyKind(String k) {
+        if (!KINDS.contains(k)) throw new IllegalArgumentException("Hãy chọn loại bài: list ảnh TikTok, video TikTok hoặc video YouTube");
+        kind = k;
+        aspect = "9:16";
+        switch (k) {
+            case "tiktok-slides" -> { slides = true; scriptMode = true; slideRatio = "3:4"; }
+            case "tiktok-video" -> { slides = false; scriptMode = false; }
+            default -> { slides = false; scriptMode = false; niche = "explainer"; textStyle = "bottom"; crossfade = true; }
+        }
+    }
     /**
      * History series: this video is part {@link #seriesPart} of {@link #seriesParts} (both null = a single video).
      * Set by the script step; the whole war is told across the parts so nothing has to be cut.
