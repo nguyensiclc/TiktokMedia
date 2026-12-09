@@ -6,6 +6,8 @@ import { confirmNoDuplicates } from '../dupes'
 /** Adds topics to the posts list: one new project per topic, posted at the chosen times by the background queue. */
 const emit = defineEmits(['added', 'error'])
 const topics = ref('')
+const target = ref('tiktok') // tiktok = swipe photos; youtube = narrated video uploaded through YouTube Studio
+const ytVisibility = ref('PRIVATE')
 const niche = ref('history')
 const scenes = ref(34)
 const privacy = ref('SELF_ONLY')
@@ -22,6 +24,15 @@ const NICHES = [
   { id: 'story', label: 'Truyện · cổ tích', scenes: 12 },
   { id: 'explainer', label: 'Giải thích · khám phá', scenes: 34 },
 ]
+// Scenes of a YouTube video: an explainer runs long, a history video stays near 160 seconds.
+const YT_SCENES = { history: 18, story: 12, explainer: 60 }
+const YT_VIEW = [
+  { id: 'PRIVATE', label: 'Riêng tư', hint: 'Chỉ bạn xem: xem lại trong YouTube Studio rồi tự công khai.' },
+  { id: 'UNLISTED', label: 'Không công khai', hint: 'Ai có link mới xem được.' },
+  { id: 'PUBLIC', label: 'Công khai', hint: 'Mọi người xem được ngay khi đăng xong.' },
+]
+const yt = computed(() => target.value === 'youtube')
+const maxScenes = computed(() => (yt.value ? 200 : 34))
 const VIEW = [
   { id: 'SELF_ONLY', label: 'Chỉ mình tôi' },
   { id: 'FRIENDS', label: 'Bạn bè' },
@@ -44,7 +55,7 @@ function toLocalInput(d) {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
 }
 const preview = computed(() => {
-  if (draft.value || !schedule.value || !startAt.value) return []
+  if ((!yt.value && draft.value) || !schedule.value || !startAt.value) return []
   const t0 = new Date(startAt.value).getTime()
   return list.value.slice(0, 3).map((t, i) => new Date(t0 + i * interval.value * 3600e3))
 })
@@ -52,16 +63,23 @@ const fmt = (d) => d.toLocaleString('vi-VN', { weekday: 'short', day: '2-digit',
 
 function pickNiche(n) {
   niche.value = n.id
-  scenes.value = n.scenes
+  scenes.value = yt.value ? YT_SCENES[n.id] : n.scenes
+}
+function pickTarget(t) {
+  target.value = t
+  if (t === 'youtube' && niche.value === 'history' && scenes.value === 34) niche.value = 'explainer'
+  pickNiche(NICHES.find((n) => n.id === niche.value))
 }
 
 async function add() {
   busy.value = true
   try {
     if (!(await confirmNoDuplicates(list.value))) return
+    const noDraft = yt.value || !draft.value
     const created = await api.post('/api/queue', {
-      topics: topics.value, niche: niche.value, scenes: scenes.value, privacy: privacy.value, aiLabel: aiLabel.value, chibi: chibi.value, draft: draft.value,
-      startAt: !draft.value && schedule.value && startAt.value ? new Date(startAt.value).toISOString() : '',
+      topics: topics.value, niche: niche.value, scenes: scenes.value, privacy: privacy.value, aiLabel: aiLabel.value, chibi: chibi.value,
+      draft: !yt.value && draft.value, target: target.value, youtubeVisibility: ytVisibility.value,
+      startAt: noDraft && schedule.value && startAt.value ? new Date(startAt.value).toISOString() : '',
       intervalHours: interval.value,
     })
     topics.value = ''
@@ -77,9 +95,20 @@ async function add() {
 <template>
   <div class="panel add">
     <h3><Icon name="plus" /> Thêm bài vào danh sách đăng</h3>
-    <p class="muted small">
+    <div class="opts">
+      <span class="muted small">Đăng lên</span>
+      <div class="seg" role="radiogroup" aria-label="Đăng lên">
+        <label :class="{ on: !yt }"><input type="radio" name="add-target" :checked="!yt" @change="pickTarget('tiktok')" /> TikTok · ảnh lướt</label>
+        <label :class="{ on: yt }"><input type="radio" name="add-target" :checked="yt" @change="pickTarget('youtube')" /> YouTube · video</label>
+      </div>
+    </div>
+    <p v-if="!yt" class="muted small">
       Mỗi dòng một chủ đề. App tự tạo dự án, viết kịch bản, tạo hình bằng Flow, xuất ảnh 3:4, viết caption, rồi đăng
       lên TikTok: lưu vào bản nháp ngay khi xong, hoặc đăng đúng giờ hẹn.
+    </p>
+    <p v-else class="muted small">
+      Mỗi dòng một chủ đề. App tự viết kịch bản, tạo hình bằng Flow, tạo giọng VieNeu, xuất video có phụ đề, viết tiêu đề
+      &amp; mô tả, vẽ ảnh thu nhỏ rồi tải lên YouTube Studio đúng giờ hẹn. Chrome của app phải đóng lúc đăng.
     </p>
     <textarea v-model="topics" rows="3" placeholder="VD:&#10;Ngô Quyền và trận Bạch Đằng năm 938&#10;Quang Trung đại phá quân Thanh năm 1789" />
     <div class="opts">
@@ -88,10 +117,10 @@ async function add() {
           <input type="radio" name="add-niche" :checked="niche === n.id" @change="pickNiche(n)" /> {{ n.label }}
         </label>
       </div>
-      <label class="inl">Số cảnh <input v-model.number="scenes" type="number" min="1" :max="34" style="width:70px" /></label>
+      <label class="inl">Số cảnh <input v-model.number="scenes" type="number" min="1" :max="maxScenes" style="width:70px" /></label>
       <label class="inl" title="Nhân vật đầu to, mắt to, thân nhỏ dễ thương (2–3 đầu)"><input v-model="chibi" type="checkbox" /> Nhân vật chibi dễ thương</label>
     </div>
-    <div class="opts">
+    <div v-if="!yt" class="opts">
       <span class="muted small">Khi xong</span>
       <div class="seg" role="radiogroup" aria-label="Khi chuẩn bị xong">
         <label :class="{ on: draft }"><input v-model="draft" type="radio" name="add-mode" :value="true" /> Lưu nháp TikTok</label>
@@ -99,7 +128,7 @@ async function add() {
       </div>
       <span v-if="draft" class="muted small">Không đăng gì: bài nằm trong Bản nháp của TikTok Studio, bạn tự đăng sau.</span>
     </div>
-    <div v-if="!draft" class="opts">
+    <div v-if="yt || !draft" class="opts">
       <label class="row chk"><input v-model="schedule" type="checkbox" /> Hẹn giờ đăng</label>
       <template v-if="schedule">
         <label class="inl">Bài đầu <input v-model="startAt" type="datetime-local" /></label>
@@ -109,7 +138,16 @@ async function add() {
       </template>
       <span v-else class="muted small">Chỉ chuẩn bị sẵn, bấm "Đăng ngay" trong danh sách khi muốn đăng.</span>
     </div>
-    <div class="opts">
+    <div v-if="yt" class="opts">
+      <span class="muted small">Chế độ YouTube</span>
+      <div class="seg" role="radiogroup" aria-label="Chế độ YouTube">
+        <label v-for="v in YT_VIEW" :key="v.id" :class="{ on: ytVisibility === v.id }">
+          <input v-model="ytVisibility" type="radio" name="add-ytview" :value="v.id" /> {{ v.label }}
+        </label>
+      </div>
+      <span class="muted small">{{ YT_VIEW.find((v) => v.id === ytVisibility).hint }}</span>
+    </div>
+    <div v-else class="opts">
       <span class="muted small">Ai được xem</span>
       <div class="seg" role="radiogroup" aria-label="Ai được xem">
         <label v-for="v in VIEW" :key="v.id" :class="{ on: privacy === v.id }">

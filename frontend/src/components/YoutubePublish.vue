@@ -31,6 +31,8 @@ const thumbUrl = computed(() => props.project.youtubeThumbnail &&
   fileUrl(props.project.id, 'output', props.project.youtubeThumbnail, props.project.updatedAt))
 const needsConfirm = computed(() => visibility.value === 'PUBLIC' || visibility.value === 'SCHEDULE')
 const ready = computed(() => props.project.lastRender && props.project.youtubeTitle && (!needsConfirm.value || confirmPublic.value))
+// One click: the server writes the title / thumbnail itself when they are missing.
+const autoReady = computed(() => props.project.lastRender && (!needsConfirm.value || confirmPublic.value))
 
 async function call(fn) {
   try { emit('job', await fn()) } catch (e) { emit('error', e.message) }
@@ -54,6 +56,18 @@ function post() {
     scheduleAt: visibility.value === 'SCHEDULE' ? scheduleAt.value : null,
     endScreen: endScreen.value
   }))
+  confirmPublic.value = false
+}
+
+async function postAuto() {
+  try {
+    await api.saveProject(props.project) // keep any text typed above
+    emit('job', await api.youtubeAuto(props.project.id, {
+      visibility: visibility.value,
+      scheduleAt: visibility.value === 'SCHEDULE' ? scheduleAt.value : null,
+      endScreen: endScreen.value
+    }))
+  } catch (e) { emit('error', e.message) }
   confirmPublic.value = false
 }
 
@@ -115,7 +129,11 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
       không quảng cáo trả phí, không dùng nội dung AI giống thật, danh mục Giáo dục, tiếng Việt. Hãy đóng Chrome của app trước khi bấm.
     </div>
     <div v-if="!project.lastRender" class="err small">Chưa có video. Hãy Render trước.</div>
-    <button class="primary wide" :disabled="busy || !ready" @click="post"><Icon name="send" /> Đăng lên YouTube</button>
+    <button class="primary wide" :disabled="busy || !autoReady" @click="postAuto"
+            title="Viết tiêu đề & mô tả nếu chưa có, vẽ ảnh thu nhỏ nếu chưa có, rồi đăng — không cần bấm từng bước">
+      <Icon name="sparkles" /> Tự động: viết mô tả, vẽ ảnh thu nhỏ rồi đăng
+    </button>
+    <button class="wide" :disabled="busy || !ready" @click="post"><Icon name="send" /> Chỉ đăng (dùng tiêu đề & ảnh ở trên)</button>
     <div class="row" style="margin-top:6px">
       <button class="small" @click="login">Mở Chrome để đăng nhập YouTube</button>
     </div>

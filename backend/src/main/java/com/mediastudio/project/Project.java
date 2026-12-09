@@ -221,7 +221,16 @@ public class Project {
     public boolean queueChibi;
     /** true = when ready, save the post as a TikTok Studio draft right away (no posting time, nothing published). */
     public boolean queueDraft;
+    /** Where the posts list publishes: null / "tiktok" = TikTok swipe photos, "youtube" = a narrated video on YouTube. */
+    public String queueTarget;
+    /** Posts list, YouTube: PRIVATE (default), UNLISTED or PUBLIC. */
+    public String queueYoutubeVisibility = "PRIVATE";
     public Instant postedAt;
+
+    /** True when the posts list makes a narrated video and uploads it to YouTube. */
+    public boolean youtubeTarget() {
+        return "youtube".equals(queueTarget);
+    }
 
     /** Source images (book pages, illustrations, photos…) the video is built from; files in assets/. */
     public List<String> sources = new ArrayList<>();

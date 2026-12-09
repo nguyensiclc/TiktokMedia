@@ -59,7 +59,7 @@ public class PublishQueue {
             } else if ("POSTING".equals(p.queueState)) {
                 projects.mutate(p.id, pr -> {
                     pr.queueState = "FAILED";
-                    pr.queueError = "Đang đăng thì app tắt: kiểm tra trên TikTok xem bài đã lên chưa trước khi đăng lại";
+                    pr.queueError = (p.youtubeTarget() ? "Đang đăng thì app tắt: kiểm tra trong YouTube Studio" : "Đang đăng thì app tắt: kiểm tra trên TikTok") + " xem bài đã lên chưa trước khi đăng lại";
                 });
             }
         }

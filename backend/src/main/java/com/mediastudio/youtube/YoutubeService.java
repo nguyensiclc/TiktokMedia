@@ -7,6 +7,8 @@ import com.mediastudio.agent.FlowApiService;
 import com.mediastudio.agent.McpConfigWriter;
 import com.mediastudio.job.Job;
 import com.mediastudio.job.JobService;
+import com.mediastudio.job.JobSteps;
+import com.mediastudio.job.JobContext;
 import com.mediastudio.project.CharacterRef;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
@@ -385,6 +387,56 @@ public class YoutubeService {
                 default -> throw new IOException("Không đăng được: " + msg);
             }
         });
+    }
+
+    /**
+     * One click from a finished render to YouTube: writes the title / description if missing, draws the thumbnail if
+     * missing (a failed thumbnail does not stop the upload), then uploads through YouTube Studio.
+     * Same arguments as {@link #post}.
+     */
+    public Job auto(String projectId, String visibility, String scheduleAt, boolean endScreen) {
+        Project p = projects.get(projectId);
+        if (!VISIBILITY.contains(visibility)) throw new IllegalArgumentException("Hãy chọn chế độ hiển thị");
+        if (p.lastRender == null || !Files.exists(projects.file(projectId, "output", p.lastRender))) {
+            throw new IllegalArgumentException("Chưa có video: hãy Xuất video trước");
+        }
+        if (AgentService.profileInUse(settings.get().browserProfile())) {
+            throw new IllegalStateException("Chrome đang mở với profile của app — hãy đóng Chrome rồi bấm lại");
+        }
+        return jobs.start("youtube-auto", "Tự động đăng YouTube: " + VISIBILITY_LABEL.get(visibility), projectId, null,
+                ctx -> publishSteps(projectId, visibility, scheduleAt, endScreen, ctx, null));
+    }
+
+    /**
+     * The steps of {@link #auto}, run inside an existing job (also used by the posts list).
+     * @param onStep called with each step's label, may be null
+     */
+    public void publishSteps(String projectId, String visibility, String scheduleAt, boolean endScreen, JobContext ctx,
+                             java.util.function.Consumer<String> onStep) throws Exception {
+        Project p = projects.get(projectId);
+        if (blank(p.youtubeTitle) || blank(p.youtubeDescription)) {
+            JobSteps.run(jobs, ctx, "Viết tiêu đề & mô tả YouTube", () -> meta(projectId), onStep);
+        } else {
+            ctx.log("  ✔ Tiêu đề & mô tả: đã có");
+        }
+        p = projects.get(projectId);
+        boolean hasThumb = p.youtubeThumbnail != null && Files.exists(projects.file(projectId, "output", p.youtubeThumbnail));
+        if (!hasThumb) {
+            try {
+                JobSteps.run(jobs, ctx, "Vẽ ảnh thu nhỏ", () -> thumbnail(projectId), onStep);
+            } catch (Exception e) {
+                if (ctx.cancelled()) throw e;
+                ctx.log("    ⚠ " + e.getMessage() + " — vẫn đăng, YouTube tự chọn ảnh thu nhỏ");
+            }
+        } else {
+            ctx.log("  ✔ Ảnh thu nhỏ: đã có");
+        }
+        JobSteps.run(jobs, ctx, "Tải lên YouTube Studio (" + VISIBILITY_LABEL.get(visibility) + ")",
+                () -> post(projectId, visibility, scheduleAt, endScreen), onStep);
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
     }
 
     static String postPrompt(String video, String thumb, String srt, String title, String description, String tags,

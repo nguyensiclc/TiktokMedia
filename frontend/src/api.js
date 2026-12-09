@@ -108,6 +108,7 @@ export const api = {
   youtubeThumbnail: (id) => api.post(`/api/projects/${id}/youtube/thumbnail`),
   youtubeReletter: (id) => api.post(`/api/projects/${id}/youtube/reletter`),
   youtubePost: (id, body) => api.post(`/api/projects/${id}/youtube/post`, body),
+  youtubeAuto: (id, body) => api.post(`/api/projects/${id}/youtube/auto`, body),
   youtubeLogin: () => api.post('/api/system/youtube-login'),
 
   clearMedia:(id, sceneId, kind) => api.del(`/api/projects/${id}/scenes/${sceneId}/media?kind=${kind}`),

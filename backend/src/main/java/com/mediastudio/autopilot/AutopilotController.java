@@ -5,6 +5,7 @@ import com.mediastudio.job.JobService;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
 import com.mediastudio.tiktok.StudioPoster;
+import com.mediastudio.youtube.YoutubeService;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -26,16 +27,24 @@ public class AutopilotController {
     }
 
     /**
-     * {topics: "one per line", niche, scenes?, chibi?, draft?, privacy?, aiLabel?, startAt?: ISO instant, intervalHours?: 24}
+     * {topics: "one per line", niche, scenes?, chibi?, draft?, privacy?, aiLabel?, startAt?: ISO instant, intervalHours?: 24,
+     *  target?: "tiktok" | "youtube", youtubeVisibility?: PRIVATE | UNLISTED | PUBLIC}
      * — one new 9:16 project per topic, posted at startAt, startAt + interval, … (no startAt = only prepared).
      * draft = saved as a TikTok Studio draft as soon as it is ready (no time, nothing published).
+     * target youtube = a narrated video (voice, subtitles at the bottom, crossfades) uploaded through YouTube Studio,
+     * private unless youtubeVisibility says otherwise.
      */
     @PostMapping
     public List<Project> add(@RequestBody Map<String, Object> body) {
         List<String> topics = Arrays.stream(String.valueOf(body.getOrDefault("topics", "")).split("\\R"))
                 .map(String::trim).filter(t -> !t.isEmpty()).toList();
         if (topics.isEmpty()) throw new IllegalArgumentException("Hãy nhập ít nhất một chủ đề");
-        String niche = String.valueOf(body.getOrDefault("niche", "history"));
+        boolean yt = "youtube".equals(body.get("target"));
+        String visibility = String.valueOf(body.getOrDefault("youtubeVisibility", "PRIVATE"));
+        if (yt && (!YoutubeService.VISIBILITY.contains(visibility) || "SCHEDULE".equals(visibility))) {
+            throw new IllegalArgumentException("Chế độ YouTube không hợp lệ");
+        }
+        String niche = String.valueOf(body.getOrDefault("niche", yt ? "explainer" : "history"));
         if (!Project.NICHES.contains(niche)) niche = "history";
         Integer scenes = body.get("scenes") == null ? null : Integer.parseInt(String.valueOf(body.get("scenes")));
         if (scenes != null) scenes = Math.max(1, Math.min(scenes, Project.MAX_SCENES));
@@ -43,7 +52,7 @@ public class AutopilotController {
         if (!StudioPoster.PRIVACY_KEYS.contains(privacy)) throw new IllegalArgumentException("Quyền xem không hợp lệ");
         boolean ai = !Boolean.FALSE.equals(body.get("aiLabel"));
         boolean chibi = Boolean.parseBoolean(String.valueOf(body.getOrDefault("chibi", false)));
-        boolean draft = Boolean.parseBoolean(String.valueOf(body.getOrDefault("draft", false)));
+        boolean draft = !yt && Boolean.parseBoolean(String.valueOf(body.getOrDefault("draft", false)));
         Instant start = draft || blank(body.get("startAt")) ? null : Instant.parse(String.valueOf(body.get("startAt")));
         double hours = body.get("intervalHours") == null ? 24 : Double.parseDouble(String.valueOf(body.get("intervalHours")));
         Duration step = Duration.ofMinutes(Math.max(10, Math.round(hours * 60)));
@@ -59,8 +68,17 @@ public class AutopilotController {
                 pr.topic = topic;
                 pr.niche = n;
                 pr.slideRatio = "3:4";
-                pr.slides = true; // the posts list publishes swipe photos: 34 scenes at most
-                pr.scriptMode = true; // words on the pictures, no voice
+                if (yt) {
+                    pr.queueTarget = "youtube";
+                    pr.queueYoutubeVisibility = visibility;
+                    pr.slides = false;      // a narrated video
+                    pr.scriptMode = false;  // with voice
+                    pr.textStyle = "bottom"; // subtitles at the bottom
+                    pr.crossfade = true;
+                } else {
+                    pr.slides = true; // the posts list publishes swipe photos: 34 scenes at most
+                    pr.scriptMode = true; // words on the pictures, no voice
+                }
                 pr.queueScenes = sc;
                 pr.queueChibi = chibi;
                 pr.queueDraft = draft;
@@ -87,6 +105,10 @@ public class AutopilotController {
             if (body.containsKey("scheduledAt")) pr.scheduledAt = blank(body.get("scheduledAt")) ? null : Instant.parse(String.valueOf(body.get("scheduledAt")));
             if (body.get("privacy") != null && StudioPoster.PRIVACY_KEYS.contains(String.valueOf(body.get("privacy")))) pr.queuePrivacy = String.valueOf(body.get("privacy"));
             if (body.get("aiLabel") != null) pr.queueAiLabel = !Boolean.FALSE.equals(body.get("aiLabel"));
+            Object yv = body.get("youtubeVisibility");
+            if (yv != null && YoutubeService.VISIBILITY.contains(String.valueOf(yv)) && !"SCHEDULE".equals(String.valueOf(yv))) {
+                pr.queueYoutubeVisibility = String.valueOf(yv);
+            }
             switch (action) {
                 case "remove" -> { pr.queueState = null; pr.queueError = null; pr.queueStep = null; }
                 case "now" -> {
