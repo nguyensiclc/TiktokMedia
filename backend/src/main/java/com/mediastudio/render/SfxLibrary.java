@@ -50,7 +50,12 @@ public class SfxLibrary {
             new Kind("aircraft", "Máy bay", "aircraft engines, planes flying over or diving (modern wars only)"),
             new Kind("village_day", "Làng quê yên bình", "a peaceful village or countryside by day: birds, roosters, distant voices"),
             new Kind("night", "Đêm vắng, côn trùng", "a quiet night: crickets, frogs, a camp or a village at night"),
-            new Kind("crowd", "Đám đông, triều đình", "a crowd murmuring: a market, a royal court, a gathering"));
+            new Kind("crowd", "Đám đông, triều đình", "a crowd murmuring: a market, a royal court, a gathering"),
+            new Kind("shout_charge", "Hô \"Xông lên!\"", "soldiers yelling \"Xông lên!\" (charge!): the moment an attack is launched"),
+            new Kind("shout_attack", "Hô \"Tiến công!\"", "a commander and troops yelling \"Tiến công!\" (attack!): an order to advance"),
+            new Kind("shout_slash", "Hô \"Chém!\"", "fighters yelling \"Chém!\" (strike!) as they cut down the enemy in close combat"),
+            new Kind("shout_retreat", "Hô \"Rút lui!\"", "an order yelled \"Rút lui!\" (fall back!): an army withdrawing on purpose"),
+            new Kind("shout_flee", "Hô \"Chạy đi!\"", "panicked voices yelling \"Chạy đi!\" (run!): a rout, people fleeing in fear"));
 
     public static final Set<String> KEYS = KINDS.stream().map(Kind::key).collect(java.util.stream.Collectors.toUnmodifiableSet());
 
@@ -123,6 +128,39 @@ public class SfxLibrary {
             if (KEYS.contains(t) && !out.contains(t) && out.size() < MAX_PER_SCENE) out.add(t);
         }
         return out;
+    }
+
+    /** Cues of known kinds (each kind once, at most {@link #MAX_PER_SCENE}); blank words dropped, length clamped. */
+    public static List<SfxCue> cleanCues(List<SfxCue> cues) {
+        List<SfxCue> out = new ArrayList<>();
+        if (cues == null) return out;
+        List<String> seen = new ArrayList<>();
+        for (SfxCue c : cues) {
+            if (c == null || c.key == null) continue;
+            String k = c.key.trim().toLowerCase();
+            if (!KEYS.contains(k) || seen.contains(k) || out.size() >= MAX_PER_SCENE) continue;
+            seen.add(k);
+            String at = c.at == null || c.at.isBlank() ? null : c.at.strip();
+            Double len = c.length == null || c.length.isNaN() ? null
+                    : Math.max(SfxCue.MIN_LENGTH, Math.min(SfxCue.MAX_LENGTH, c.length));
+            out.add(new SfxCue(k, at, len));
+        }
+        return out;
+    }
+
+    /** Loudness of a scene's effects: soft (night, a distant river), normal, loud (the clash itself, a charge). */
+    public static final List<String> LEVELS = List.of("soft", "normal", "loud");
+
+    /** "soft" / "loud" as given (any case), anything else null = normal. */
+    public static String cleanLevel(String level) {
+        String t = level == null ? "" : level.trim().toLowerCase();
+        return "soft".equals(t) || "loud".equals(t) ? t : null;
+    }
+
+    /** Multiplier on the project's effect volume for a scene level. */
+    public static double gain(String level) {
+        String t = cleanLevel(level);
+        return "soft".equals(t) ? 0.55 : "loud".equals(t) ? 1.6 : 1.0;
     }
 
     /** The list of kinds for the script prompt: "key: hint" per line. */

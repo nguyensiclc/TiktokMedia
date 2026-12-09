@@ -216,11 +216,12 @@ class AgentPromptsTest {
     @Test
     void scriptsPickSoundEffectsPerSceneFromTheLibrary() {
         String h = AgentPrompts.storyboard("Bạch Đằng 938", 18, "Vietnamese", "", "9:16", List.of(), false, "history");
-        assertTrue(h.contains("SOUND EFFECTS") && h.contains("\"sfx\"") && h.contains("cavalry_charge") && h.contains("war_drums"));
-        assertTrue(h.contains("Battle scenes almost always"));
+        assertTrue(h.contains("SOUND EFFECTS") && h.contains("\"sfx\"") && h.contains("cavalry_charge") && h.contains("war_drums")
+                && h.contains("\"sfxLevel\"") && h.contains("about 1 scene in 3") && h.contains("\"at\"") && h.contains("shout_charge"));
+        assertTrue(h.contains("Pick the moments of action"));
         String append = AgentPrompts.storyboard("Bạch Đằng 938", 4, "Vietnamese", "", "9:16", List.of(), true, "history");
         assertTrue(append.contains("SOUND EFFECTS"));
         String story = AgentPrompts.storyboard("Tấm Cám", 6, "Vietnamese", "", "9:16", List.of(), false, "story");
-        assertTrue(story.contains("SOUND EFFECTS") && story.contains("many scenes"));
+        assertTrue(story.contains("SOUND EFFECTS") && story.contains("most scenes get none"));
     }
 }

@@ -279,9 +279,10 @@ public class AgentService {
                 Scene s = new Scene();
                 s.narration = n.path("narration").asText("");
                 s.imagePrompt = n.path("imagePrompt").asText("");
-                List<String> sfx = new ArrayList<>();
-                n.path("sfx").forEach(k -> sfx.add(k.asText("")));
-                s.sfx = com.mediastudio.render.SfxLibrary.clean(sfx);
+                List<com.mediastudio.render.SfxCue> sfx = new ArrayList<>();
+                n.path("sfx").forEach(k -> sfx.add(com.mediastudio.render.SfxCue.of(k)));
+                s.sfx = com.mediastudio.render.SfxLibrary.cleanCues(sfx);
+                s.sfxLevel = s.sfx.isEmpty() ? null : com.mediastudio.render.SfxLibrary.cleanLevel(n.path("sfxLevel").asText(""));
                 if (!p.slides) readPacing(s, n);
                 if (modern) {
                     var w = new RefPhotoService.Want(n.path("photoUrl").asText(""), n.path("photoPage").asText(""));

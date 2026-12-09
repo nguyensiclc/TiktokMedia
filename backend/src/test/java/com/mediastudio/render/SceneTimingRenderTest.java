@@ -14,9 +14,9 @@ class SceneTimingRenderTest {
     void voiceWaitsForTheLead() {
         assertEquals("", RenderService.voiceDelay(0));
         assertEquals("adelay=1500:all=1,", RenderService.voiceDelay(1.5));
-        String g = RenderService.sfxGraph(List.of(2), 0.5, 6.0, 1.5);
+        String g = RenderService.sfxGraph(List.of(new RenderService.SfxPart(2, 0.5, 0, 3.0)), 1.5);
         assertTrue(g.startsWith("[1:a]") && g.contains("adelay=1500:all=1,apad[vo]"), g);
-        assertFalse(RenderService.sfxGraph(List.of(2), 0.5, 6.0).contains("adelay"));
+        assertFalse(RenderService.sfxGraph(List.of(new RenderService.SfxPart(2, 0.5, 0, 3.0))).contains("adelay"));
     }
 
     @Test

@@ -346,21 +346,28 @@ final class AgentPrompts {
     }
 
     /**
-     * Every scene object also gets "sfx": the sound effects played softly under the narration, picked from the
-     * fixed kinds of the sound library. History uses them most (fighting, horses, drums); calm scenes may have none.
+     * Every scene object also gets "sfx": short sound effects cued on a word of its narration, picked from the fixed
+     * kinds of the sound library. Only a few scenes get any: the moments a sound makes hit hardest.
      */
     static String soundRules(String niche) {
         String when = "history".equals(niche)
-                ? "Battle scenes almost always get one or two (the fighting itself: clashes, arrows, cavalry, drums, boats"
-                  + " on stakes...); marches, councils and arrivals get drums, horns, horses or wind; peaceful scenes may get"
-                  + " a calm sound (village_day, river, night) or none."
-                : "Use them where they make the scene more vivid (rain, a river, a crowd, horses, a fire); many scenes"
-                  + " have none.";
-        return "\n\nSOUND EFFECTS: give every scene object one more field, \"sfx\": a list of 0 to "
-                + com.mediastudio.render.SfxLibrary.MAX_PER_SCENE + " keys from the list below, the sounds heard IN that scene,"
-                + " played softly under the voice. " + when
+                ? "Pick the moments of action: the clash, the charge, arrows flying, boats smashing, a fire, an order"
+                  + " shouted (shout_charge, shout_attack, shout_slash, shout_retreat, shout_flee are soldiers yelling"
+                  + " that order: put them exactly where the narration tells it), a victory. Calm, explaining, council"
+                  + " and ending scenes get none."
+                : "Pick the moments a sound makes vivid (rain, a crowd, horses, a fire); most scenes get none.";
+        return "\n\nSOUND EFFECTS: only a FEW scenes get sounds, about 1 scene in 3 (for 18 scenes about 5 to 7);"
+                + " every other scene has \"sfx\": []. " + when
+                + " A sound does not fill its scene: it plays for a few seconds, starting at a chosen word of THAT"
+                + " scene's narration. Give each scene object \"sfx\": a list of 0 to "
+                + com.mediastudio.render.SfxLibrary.MAX_PER_SCENE + " cues {\"key\": one key from the list below,"
+                + " \"at\": 2 to 4 words copied EXACTLY from this scene's narration where the sound starts,"
+                + " \"length\": seconds it plays, 2 to 5}, and for a scene with sounds \"sfxLevel\": \"soft\" (calm,"
+                + " distant), \"normal\" or \"loud\" (the fighting itself, a charge, the climax)."
                 + " Match the era: no cannon, explosion, gunfire or aircraft before gunpowder weapons existed in that war."
-                + " Use only these keys (exact spelling), e.g. \"sfx\": [\"cavalry_charge\", \"war_drums\"] or \"sfx\": []:\n"
+                + " Example: \"sfx\": [{\"key\": \"shout_charge\", \"at\": \"xông thẳng vào\", \"length\": 3},"
+                + " {\"key\": \"cavalry_charge\", \"at\": \"kỵ binh Mông Cổ\", \"length\": 4}], \"sfxLevel\": \"loud\"."
+                + " Keys (exact spelling):\n"
                 + com.mediastudio.render.SfxLibrary.promptList();
     }
 
@@ -403,8 +410,9 @@ final class AgentPrompts {
                 + " At most one wordless scene per six scenes, never two in a row, never the first or the last scene;"
                 + " a wordless scene still needs a full imagePrompt."
                 + " " + budget
-                + " Example: {\"narration\": \"\", \"duration\": 3, \"imagePrompt\": \"...\", \"sfx\": [\"cavalry_charge\"]},"
-                + " {\"narration\": \"...\", \"lead\": 1.5, \"imagePrompt\": \"...\", \"sfx\": [\"battle_clash\"]}.";
+                + " A sound cue with no \"at\" starts with the scene, so it is what plays during a lead and fills a wordless scene."
+                + " Example: {\"narration\": \"\", \"duration\": 3, \"imagePrompt\": \"...\", \"sfx\": [{\"key\": \"cavalry_charge\"}]},"
+                + " {\"narration\": \"...\", \"lead\": 1.5, \"imagePrompt\": \"...\", \"sfx\": [{\"key\": \"battle_clash\", \"length\": 3}]}.";
     }
 
     /**
