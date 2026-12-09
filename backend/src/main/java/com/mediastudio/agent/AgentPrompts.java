@@ -47,7 +47,7 @@ final class AgentPrompts {
 
     /** Generators sometimes put a landscape picture inside a blurred portrait frame for "wide shot": forbid it. */
     static String composition(String aspect) {
-        String a = aspect == null ? "16:9" : aspect;
+        String a = aspect == null ? "9:16" : aspect;
         String shape = "9:16".equals(a) ? "vertical portrait" : "1:1".equals(a) ? "square" : "horizontal landscape";
         return "COMPOSITION: ONE single full-bleed " + shape + " picture in " + a + " that fills the whole frame edge to edge."
                 + " \"Wide shot\" means camera distance, not a wide image: compose the scene for the " + shape + " frame."

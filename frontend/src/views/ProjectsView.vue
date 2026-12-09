@@ -16,7 +16,12 @@ const showAdd = ref(false)
 const showManual = ref(false)
 const showLog = ref(false)
 const name = ref('')
-const aspect = ref('9:16')
+const kind = ref(null) // no default: the user confirms one of the three kinds before a new post
+const KINDS = [
+  { id: 'tiktok-slides', label: 'List ảnh TikTok', hint: 'Tối đa 35 ảnh 3:4, chữ trên hình, không giọng đọc' },
+  { id: 'tiktok-video', label: 'Video TikTok', hint: '9:16, có giọng đọc, dưới 3 phút' },
+  { id: 'youtube-video', label: 'Video YouTube', hint: '9:16, video giải thích dài, phụ đề dưới, chuyển cảnh mờ' },
+]
 let timer = null
 
 const STATE = {
@@ -270,7 +275,8 @@ async function togglePause() {
 async function create() {
   try {
     if (!(await confirmNoDuplicates([name.value]))) return
-    const p = await api.createProject(name.value, aspect.value)
+    if (!kind.value) { error.value = 'Hãy chọn loại bài trước khi tạo'; return }
+    const p = await api.createProject(name.value, '9:16', kind.value)
     router.push(`/project/${p.id}`)
   } catch (e) {
     error.value = e.message
@@ -302,19 +308,18 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('ms:refr
   <AutopilotPanel v-if="showAdd" class="block" @added="added" @error="(m) => (error = m)" />
 
   <div v-if="showManual" class="panel block manual">
+    <div class="kinds" role="radiogroup" aria-label="Loại bài">
+      <span class="muted small">Chọn loại bài</span>
+      <label v-for="k in KINDS" :key="k.id" class="kind" :class="{ on: kind === k.id }">
+        <input v-model="kind" type="radio" name="new-kind" :value="k.id" />
+        <b>{{ k.label }}</b><span class="muted small">{{ k.hint }}</span>
+      </label>
+    </div>
     <div class="grow">
       <label>Tên dự án</label>
-      <input v-model="name" placeholder="Tự làm từng bước trong dự án" @keyup.enter="create" />
+      <input v-model="name" placeholder="Tự làm từng bước trong dự án" @keyup.enter="kind && create()" />
     </div>
-    <div>
-      <label>Khung hình</label>
-      <select v-model="aspect">
-        <option value="9:16">9:16 (TikTok / Shorts)</option>
-        <option value="16:9">16:9 (YouTube)</option>
-        <option value="1:1">1:1</option>
-      </select>
-    </div>
-    <button class="primary" @click="create">Tạo và mở</button>
+    <button class="primary" :disabled="!kind" :title="kind ? '' : 'Chọn loại bài trước'" @click="create">Tạo và mở</button>
   </div>
 
   <!-- worker status -->
@@ -390,10 +395,16 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('ms:refr
 </template>
 
 <style scoped>
+.kinds { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.kinds > .muted { flex-basis: 100%; }
+.kind { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; margin: 0; }
+.kind.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.kind input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.kind:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 .head { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .head h1 { margin: 0; }
 .block { margin-bottom: 14px; }
-.manual { display: flex; gap: 12px; align-items: flex-end; }
+.manual { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 
 .worker { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
 .worker.paused { background: var(--warn-soft); }

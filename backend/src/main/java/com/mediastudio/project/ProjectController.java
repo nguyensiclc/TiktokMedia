@@ -31,9 +31,15 @@ public class ProjectController {
         return projects.list();
     }
 
+    /** {name, kind: tiktok-slides | tiktok-video | youtube-video, aspect?} — kind sets the project up for that post. */
     @PostMapping
     public Project create(@RequestBody Map<String, String> body) {
-        return projects.create(body.get("name"), body.get("aspect"));
+        String kind = body.get("kind");
+        if (kind != null && !Project.KINDS.contains(kind)) {
+            throw new IllegalArgumentException("Loại bài không hợp lệ: " + kind);
+        }
+        Project p = projects.create(body.get("name"), body.get("aspect"));
+        return kind == null ? p : projects.mutate(p.id, pr -> pr.applyKind(kind));
     }
 
     @GetMapping("/{id}")
