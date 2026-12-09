@@ -40,11 +40,11 @@ class PacingTest {
         List<Scene> scenes = new ArrayList<>();
         for (int i = 0; i < 18; i++) {
             Scene s = new Scene();
-            s.narration = "chữ ".repeat(27).trim();       // 486 words ≈ 147 s: fits alone
+            s.narration = "chữ ".repeat(32).trim();       // 576 words ≈ 149 s: fits alone
             scenes.add(s);
         }
         assertNull(AgentService.longNarrationWarning(scenes));
-        for (int i = 0; i < 6; i++) {                      // 6 wordless 5 s scenes push it past 170 s
+        for (int i = 0; i < 6; i++) {                      // 6 wordless 5 s scenes push it to about 179 s
             Scene s = new Scene();
             s.narration = "";
             s.duration = 5.0;

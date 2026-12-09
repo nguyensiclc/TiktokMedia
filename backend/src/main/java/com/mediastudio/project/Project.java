@@ -34,7 +34,13 @@ public class Project {
      */
     public static final int VIDEO_TARGET_SECONDS = 160;
 
-    /** Scenes of a narrated video: about 9 seconds of voice each gives {@link #VIDEO_TARGET_SECONDS}. */
+    /**
+     * How fast the narration voice speaks, in words per second: VieNeu-TTS ("Hải Đăng", speed 1.0) read a
+     * 500-word history script in 125.7 s (measured 2026-12-08), about 4 words/s.
+     */
+    public static final double VOICE_WORDS_PER_SECOND = 4.0;
+
+    /** Scenes of a narrated video: about 8 seconds of voice each, plus pauses, gives {@link #VIDEO_TARGET_SECONDS}. */
     public static final int VIDEO_MAX_SCENES = 18;
 
     /** Most parts one history series may have. */
