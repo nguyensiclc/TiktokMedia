@@ -45,6 +45,16 @@ public class YoutubeController {
                 end == null || Boolean.parseBoolean(String.valueOf(end)));
     }
 
+    /**
+     * One click: title / description and thumbnail when missing, then the upload. {visibility, scheduleAt, endScreen}
+     */
+    @PostMapping("/projects/{id}/youtube/auto")
+    public Job auto(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        Object end = body.get("endScreen");
+        return youtube.auto(id, str(body.get("visibility")), str(body.get("scheduleAt")),
+                end == null || Boolean.parseBoolean(String.valueOf(end)));
+    }
+
     private static String str(Object o) {
         return o == null ? null : String.valueOf(o).trim();
     }

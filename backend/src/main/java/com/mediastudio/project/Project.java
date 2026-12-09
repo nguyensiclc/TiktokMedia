@@ -34,7 +34,13 @@ public class Project {
      */
     public static final int VIDEO_TARGET_SECONDS = 160;
 
-    /** Scenes of a narrated video: about 9 seconds of voice each gives {@link #VIDEO_TARGET_SECONDS}. */
+    /**
+     * How fast the narration voice speaks, in words per second: VieNeu-TTS ("Hải Đăng", speed 1.0) read a
+     * 500-word history script in 125.7 s (measured 2026-12-08), about 4 words/s.
+     */
+    public static final double VOICE_WORDS_PER_SECOND = 4.0;
+
+    /** Scenes of a narrated video: about 8 seconds of voice each, plus pauses, gives {@link #VIDEO_TARGET_SECONDS}. */
     public static final int VIDEO_MAX_SCENES = 18;
 
     /** Most parts one history series may have. */
@@ -215,7 +221,16 @@ public class Project {
     public boolean queueChibi;
     /** true = when ready, save the post as a TikTok Studio draft right away (no posting time, nothing published). */
     public boolean queueDraft;
+    /** Where the posts list publishes: null / "tiktok" = TikTok swipe photos, "youtube" = a narrated video on YouTube. */
+    public String queueTarget;
+    /** Posts list, YouTube: PRIVATE (default), UNLISTED or PUBLIC. */
+    public String queueYoutubeVisibility = "PRIVATE";
     public Instant postedAt;
+
+    /** True when the posts list makes a narrated video and uploads it to YouTube. */
+    public boolean youtubeTarget() {
+        return "youtube".equals(queueTarget);
+    }
 
     /** Source images (book pages, illustrations, photos…) the video is built from; files in assets/. */
     public List<String> sources = new ArrayList<>();

@@ -23,18 +23,20 @@ class NarrationLengthTest {
 
     @Test
     void shortLinesPassAndLongOnesAreNamed() {
-        assertNull(AgentService.longNarrationWarning(scenes(18, 27)));
-        List<Scene> l = scenes(18, 27);
+        assertNull(AgentService.longNarrationWarning(scenes(18, 32)));
+        List<Scene> l = scenes(18, 32);
         l.get(4).narration = "chữ ".repeat(40).trim();
         String w = AgentService.longNarrationWarning(l);
         assertTrue(w != null && w.contains("[5]"));
         String all = AgentService.longNarrationWarning(scenes(18, 36));
         assertTrue(all != null && all.contains("648 chữ"));
+        String tooLong = AgentService.longNarrationWarning(scenes(20, 33));   // 660 words ≈ 171 s, no line over 35
+        assertTrue(tooLong != null && tooLong.contains("660 chữ") && !tooLong.contains("cảnh quá"));
     }
 
     @Test
     void historyPromptHasAHardWordLimit() {
         String h = AgentPrompts.storyboard("Bạch Đằng 938", 18, "Vietnamese", "", "9:16", List.of(), false, "history");
-        assertTrue(h.contains("HARD LIMIT: at most 28 words per scene"));
+        assertTrue(h.contains("HARD LIMIT: at most 32 words per scene") && h.contains("about 4 words per second"));
     }
 }

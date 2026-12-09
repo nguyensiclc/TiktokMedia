@@ -51,8 +51,8 @@ public class AgentService {
         return storyboard(projectId, topic, count, language, style, append, null, null);
     }
 
-    /** Words per scene above which a narrated TikTok video risks running past its length (voice ≈ 3.3 words/s). */
-    static final int MAX_NARRATION_WORDS = 30;
+    /** Words per scene above which a narrated TikTok video risks running past its length (the prompt allows 32). */
+    static final int MAX_NARRATION_WORDS = 35;
 
     /** Shortest and longest wordless scene the script may ask for. */
     static final double SILENT_MIN = 2.0, SILENT_MAX = 6.0;
@@ -81,10 +81,11 @@ public class AgentService {
             String t = s.narration == null ? "" : s.narration.trim();
             int w = t.isEmpty() ? 0 : t.split("\\s+").length;
             total += w;
-            pauses += s.silent() ? (s.duration == null ? 4.0 : s.duration) : s.leadSeconds() + s.holdSeconds();
+            // each voiced scene also lasts 0.3 s past its voice (Project.sceneDuration)
+            pauses += s.silent() ? (s.duration == null ? 4.0 : s.duration) : s.leadSeconds() + s.holdSeconds() + 0.3;
             if (w > MAX_NARRATION_WORDS) longOnes.add(i + 1);
         }
-        double seconds = total / 3.3 + pauses;
+        double seconds = total / Project.VOICE_WORDS_PER_SECOND + pauses;
         if (longOnes.isEmpty() && seconds <= Project.VIDEO_TARGET_SECONDS + 10) return null;
         return String.format(java.util.Locale.ROOT,
                 "  ⚠ Lời đọc dài: %d chữ ≈ %.0f giây video kể cả khoảng chờ và cảnh không lời (nên khoảng %d giây)%s. Rút gọn lời trước khi tạo giọng.",

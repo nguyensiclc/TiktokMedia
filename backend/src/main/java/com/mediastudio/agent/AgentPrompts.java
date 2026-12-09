@@ -743,11 +743,12 @@ final class AgentPrompts {
 
                 For each scene:
                   - narration: 1-3 clear sentences in the narration language, written to be spoken: simple words, no
-                    lists, no parentheses. HARD LIMIT: at most 28 words per scene (count them; aim for 24-28) and about
-                    500 words for the whole video. The voice reads about 3.3 words per second, so 18 scenes of 28 words
-                    already make about 160 seconds; longer lines push the video past TikTok's 3-minute limit. Keep the
-                    drama by choosing vivid words, not by adding sentences. Before writing the file, count the words of
-                    every narration and shorten any line over 28.
+                    lists, no parentheses. HARD LIMIT: at most 32 words per scene (count them; aim for 29-32) and about
+                    560 words for the whole video. The voice reads about 4 words per second, so 18 scenes of 32 words
+                    make about 145 seconds of voice and, with the pauses and wordless scenes, about 160 seconds; longer
+                    lines push the video past TikTok's 3-minute limit, much shorter ones leave it thin. Keep the drama
+                    by choosing vivid words, not by adding sentences. Before writing the file, count the words of every
+                    narration and shorten any line over 32.
                 """ + WRITING_RULES + """
                     Link scenes so the story flows (cause → effect, "Nhưng…", "Ngay sau đó…").
                   - Image prompts use neutral, non-graphic words (the image service refuses violent wording): never "blood",

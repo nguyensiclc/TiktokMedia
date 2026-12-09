@@ -6,6 +6,9 @@ import com.mediastudio.agent.FlowExtService;
 import com.mediastudio.job.Job;
 import com.mediastudio.job.JobContext;
 import com.mediastudio.job.JobService;
+import com.mediastudio.job.JobSteps;
+import com.mediastudio.voice.VoiceController;
+import com.mediastudio.youtube.YoutubeService;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
 import com.mediastudio.project.Scene;
@@ -39,10 +42,14 @@ public class AutopilotService {
     private final RenderService render;
     private final TiktokController tiktok;
     private final StudioPoster studio;
+    private final VoiceController voice;
+    private final YoutubeService youtube;
 
     public AutopilotService(JobService jobs, ProjectService projects, AgentService agent, FlowApiService flowApi,
                             FlowExtService flowExt, SettingsService settings, RenderService render,
-                            TiktokController tiktok, StudioPoster studio) {
+                            TiktokController tiktok, StudioPoster studio, VoiceController voice, YoutubeService youtube) {
+        this.voice = voice;
+        this.youtube = youtube;
         this.jobs = jobs;
         this.projects = projects;
         this.agent = agent;
@@ -54,14 +61,18 @@ public class AutopilotService {
         this.studio = studio;
     }
 
-    /** Script, pictures, swipe photos and caption, skipping what the project already has. */
+    /**
+     * Script, pictures, then swipe photos and caption (TikTok) or voice and video (YouTube), skipping what the
+     * project already has.
+     */
     public void prepare(String id, JobContext ctx) throws Exception {
         Project p = projects.get(id);
+        boolean yt = p.youtubeTarget();
         boolean hasScript = p.scenes.stream().anyMatch(s -> s.narration != null && !s.narration.isBlank());
         if (!hasScript) {
             String topic = p.topic == null || p.topic.isBlank() ? p.name : p.topic;
-            int n = p.queueScenes != null ? p.queueScenes : "story".equals(p.niche) ? 12 : 34;
-            step(id, ctx, "Kịch bản", () -> agent.storyboard(id, topic, n, "Vietnamese", p.queueChibi ? Project.CHIBI_STYLE : "", false, p.niche, true));
+            int n = p.queueScenes != null ? p.queueScenes : yt ? youtubeScenes(p.niche) : "story".equals(p.niche) ? 12 : 34;
+            step(id, ctx, "Kịch bản", () -> agent.storyboard(id, topic, n, "Vietnamese", p.queueChibi ? Project.CHIBI_STYLE : "", false, p.niche, !yt));
         } else {
             ctx.log("  ✔ Kịch bản: đã có");
         }
@@ -92,6 +103,10 @@ public class AutopilotService {
         if (miss > 0) ctx.log("    ⚠ " + miss + " cảnh không có hình, sẽ bỏ qua khi xuất ảnh");
         if (miss == 0 && total > 0) ctx.log("  ✔ Hình: đủ " + total + " cảnh");
 
+        if (yt) {
+            prepareVideo(id, ctx);
+            return;
+        }
         if (projects.get(id).slideFiles.isEmpty()) {
             step(id, ctx, "Xuất danh sách ảnh 3:4", () -> render.slides(id, true, null, null, "3:4"));
         } else {
@@ -106,9 +121,35 @@ public class AutopilotService {
         }
     }
 
-    /** TikTok Studio post with the project's queue settings. */
+    /** Voice for every narrated scene, then the video (a YouTube post of the posts list). */
+    private void prepareVideo(String id, JobContext ctx) throws Exception {
+        boolean noVoice = projects.get(id).scenes.stream()
+                .anyMatch(s -> s.narration != null && !s.narration.isBlank() && s.audioFile == null);
+        if (noVoice) step(id, ctx, "Giọng đọc VieNeu", () -> voice.generate(id, Map.of()));
+        else ctx.log("  ✔ Giọng đọc: đã có");
+        Project p = projects.get(id);
+        if (p.lastRender == null || !java.nio.file.Files.exists(projects.file(id, "output", p.lastRender))) {
+            step(id, ctx, "Xuất video", () -> render.render(id));
+        } else {
+            ctx.log("  ✔ Video: đã có " + p.lastRender);
+        }
+    }
+
+    /** Scenes of a YouTube video when the list sets none: an explainer runs long, other niches a few minutes. */
+    static int youtubeScenes(String niche) {
+        return "explainer".equals(niche) ? 60 : "story".equals(niche) ? 12 : Project.VIDEO_MAX_SCENES;
+    }
+
+    /** Publishes with the project's queue settings: TikTok Studio, or YouTube Studio for a YouTube post. */
     public void publish(String id, JobContext ctx) throws Exception {
         Project p = projects.get(id);
+        if (p.youtubeTarget()) {
+            String vis = YoutubeService.VISIBILITY.contains(p.queueYoutubeVisibility) && !"SCHEDULE".equals(p.queueYoutubeVisibility)
+                    ? p.queueYoutubeVisibility : "PRIVATE";
+            youtube.publishSteps(id, vis, null, true, ctx, label -> projects.mutate(id, pr -> pr.queueStep = label));
+            projects.mutate(id, pr -> pr.postedAt = Instant.now());
+            return;
+        }
         step(id, ctx, p.queueDraft ? "Lưu nháp TikTok Studio" : "Đăng lên TikTok Studio",
                 () -> studio.post(id, p.queuePrivacy, null, p.queueAiLabel, p.queueDraft));
         projects.mutate(id, pr -> pr.postedAt = Instant.now());
@@ -130,19 +171,6 @@ public class AutopilotService {
 
     /** Starts a job, waits for it, passes cancellation on, and fails when the job fails. */
     private void step(String id, JobContext ctx, String label, Supplier<Job> start) throws Exception {
-        ctx.log("  ▶ " + label);
-        projects.mutate(id, pr -> pr.queueStep = label);
-        Job j = start.get();
-        long t0 = System.currentTimeMillis();
-        while (j.status == Job.Status.RUNNING) {
-            if (ctx.cancelled()) {
-                jobs.cancel(j.id);
-                throw new IOException("Đã huỷ");
-            }
-            Thread.sleep(2000);
-        }
-        long sec = (System.currentTimeMillis() - t0) / 1000;
-        if (j.status == Job.Status.FAILED) throw new IOException(label + ": " + j.error);
-        ctx.log("    ✔ " + label + " (" + (sec / 60) + " phút " + (sec % 60) + " giây)");
+        JobSteps.run(jobs, ctx, label, start, l -> projects.mutate(id, pr -> pr.queueStep = l));
     }
 }

@@ -75,6 +75,17 @@ function steps(p) {
   const withPrompt = p.scenes.filter((s) => (s.imagePrompt || '').trim()).length
   const withMedia = p.scenes.filter((s) => s.mediaFile).length
   const script = p.scenes.some((s) => (s.narration || '').trim())
+  if (p.queueTarget === 'youtube') {
+    const narrated = p.scenes.filter((s) => (s.narration || '').trim())
+    const voiced = narrated.filter((s) => s.audioFile).length
+    return [
+      { k: 'Kịch bản', done: script, text: script ? p.scenes.length + ' cảnh' : '' },
+      { k: 'Hình', done: script && withPrompt > 0 && withMedia >= withPrompt, part: withMedia > 0 && withMedia < withPrompt, text: script ? `${withMedia}/${withPrompt}` : '' },
+      { k: 'Giọng', done: script && voiced >= narrated.length, part: voiced > 0 && voiced < narrated.length, text: script ? `${voiced}/${narrated.length}` : '' },
+      { k: 'Video', done: !!p.lastRender },
+      { k: 'YouTube', done: p.queueState === 'POSTED' || (p.youtubePosts || []).length > 0 },
+    ]
+  }
   const posted = p.queueState === 'POSTED' || (p.tiktokPosts || []).some((t) => ['POSTED_VIA_STUDIO', 'DRAFT_VIA_STUDIO'].includes(t.status))
   return [
     { k: 'Kịch bản', done: script, text: script ? p.scenes.length + ' cảnh' : '' },

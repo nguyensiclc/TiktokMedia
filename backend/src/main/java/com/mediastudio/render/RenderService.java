@@ -492,11 +492,17 @@ public class RenderService {
             String scaleFit = "scale=" + w + ":" + h + ":force_original_aspect_ratio=decrease,"
                     + "pad=" + w + ":" + h + ":(ow-iw)/2:(oh-ih)/2:color=black";
 
+            // Every looped input stops a little after the scene: with endless inputs (looped subtitle images plus a
+            // looped sound effect) ffmpeg 7's scheduler can stall for good mid-scene, using no CPU.
+            List<String> bounded = List.of("-t", String.format(Locale.ROOT, "%.3f", vdur + 0.5));
+
             String vf;
             if (media == null) {
+                a.addAll(bounded);
                 a.addAll(List.of("-f", "lavfi", "-i", "color=c=black:s=" + w + "x" + h + ":r=" + FPS));
                 vf = "setsar=1,format=yuv420p";
             } else if (isVideo) {
+                a.addAll(bounded);
                 a.addAll(List.of("-stream_loop", "-1", "-i", media.toString()));
                 vf = scaleFit + ",setsar=1,fps=" + FPS + ",format=yuv420p";
             } else if (zoom) {
@@ -508,6 +514,7 @@ public class RenderService {
                         + ":d=" + frames + ":s=" + w + "x" + h + ":fps=" + FPS
                         + ",setsar=1,format=yuv420p";
             } else {
+                a.addAll(bounded);
                 a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", media.toString()));
                 vf = scaleFit + ",setsar=1,format=yuv420p";
             }
@@ -521,7 +528,9 @@ public class RenderService {
             if (!subs.isEmpty()) {
                 StringBuilder fc = new StringBuilder("[0:v]" + vf + "[b0];");
                 for (int k = 0; k < subs.size(); k++) {
-                    a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", subs.get(k).toString()));
+                    // One frame each: overlay keeps showing a finished input's last frame and enable= picks the time.
+                    // Looped (-loop 1) subtitle images made ffmpeg 9 stall mid-scene now and then.
+                    a.addAll(List.of("-i", subs.get(k).toString()));
                     double[] st = subTimes.get(k);
                     fc.append(String.format(Locale.ROOT, "[%d:v]format=rgba[s%d];[b%d][s%d]overlay=0:0:format=auto:enable='between(t,%.3f,%.3f)'[b%d];",
                             nextInput++, k, k, k, st[0], st[1] - 0.001, k + 1));
@@ -529,6 +538,7 @@ public class RenderService {
                 fc.append("[b").append(subs.size()).append("]format=yuv420p[v]");
                 vgraph = fc.toString();
             } else if (overlay != null) {
+                a.addAll(bounded);
                 a.addAll(List.of("-loop", "1", "-framerate", String.valueOf(FPS), "-i", overlay.toString()));
                 double f = Math.min(0.4, (win[1] - win[0]) / 4);
                 vgraph = "[0:v]" + vf + "[bg];[" + (nextInput++) + ":v]format=rgba,fade=t=in:st="
@@ -540,6 +550,7 @@ public class RenderService {
             if (!sfx.isEmpty()) {
                 List<SfxPart> parts = new ArrayList<>();
                 for (int k = 0; k < sfx.size(); k++) {
+                    a.addAll(bounded);
                     a.addAll(List.of("-stream_loop", "-1", "-i", sfx.get(k).toString()));
                     SfxPart sp = sfxParts.get(k);
                     parts.add(new SfxPart(nextInput++, sp.volume(), sp.start(), sp.length()));
