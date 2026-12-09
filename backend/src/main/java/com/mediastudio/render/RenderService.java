@@ -21,6 +21,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 /** Builds one segment per scene (visual + voice) and concatenates them into the final MP4 + SRT. */
@@ -359,6 +360,8 @@ public class RenderService {
         double sfxVol = p.sfxVolume == null ? Project.DEFAULT_SFX_VOLUME : Math.max(0, Math.min(1, p.sfxVolume));
         Set<String> sfxMissing = new java.util.TreeSet<>();
         int sfxScenes = 0;
+        // Seconds of each effect file (a cue with no length plays the file once, at most SfxCue.DEFAULT_MAX).
+        Map<String, Double> sfxFileSecs = new java.util.HashMap<>();
 
         // Crossfade: every scene but the last gets a short extra tail that the next scene melts over; the voice
         // track is joined separately, so it keeps its exact timing.
@@ -388,18 +391,38 @@ public class RenderService {
             // Incremental render: a scene is only rebuilt when something that shows up in it has changed.
             // Script mode: words only (with "..." to show more follows). Voice mode: the words read aloud, if wanted.
             String text = sceneText(p, i, audio != null);
-            // Sound effects of this scene that have a file in the library (missing ones are reported once below).
+            // Sound effects of this scene: each plays a few seconds from the word of the narration it is cued on
+            // (its share of the words times the voice length), at the project volume times the scene level.
             List<Path> sfx = new ArrayList<>();
+            List<SfxPart> sfxParts = new ArrayList<>();
             StringBuilder sfxFp = new StringBuilder();
-            if (sfxVol > 0 && s.sfx != null) {
-                for (String k : SfxLibrary.clean(s.sfx)) {
-                    Path f = sfxLibrary.file(k);
-                    if (f == null) sfxMissing.add(k);
-                    else {
-                        sfx.add(f);
-                        sfxFp.append(k).append(':').append(fp(f)).append(',');
-                    }
+            List<SfxCue> cues = new ArrayList<>();
+            if (sfxVol > 0) {
+                for (SfxCue c : SfxLibrary.cleanCues(s.sfx)) {
+                    if (sfxLibrary.file(c.key) == null) sfxMissing.add(c.key);
+                    else cues.add(c);
                 }
+            }
+            double each = sfxVol * SfxLibrary.gain(s.sfxLevel) * (cues.size() > 1 ? 0.75 : 1.0);
+            // The words are read between win[0] (after the lead) and win[1]: a cue on a word lands in there; a cue with
+            // no words starts at the very start of the scene, so it is heard during the lead (or fills a wordless scene).
+            double spoken = audio != null && s.audioDuration != null ? s.audioDuration : win[1] - win[0];
+            for (SfxCue c : cues) {
+                Path f = sfxLibrary.file(c.key);
+                double at = c.at == null || s.silent() ? 0 : win[0] + SfxCue.start(s.narration, c.at, spoken);
+                double start = Math.min(at, Math.max(0, dur - SfxCue.MIN_LENGTH));
+                double len = c.length != null ? c.length : Math.min(SfxCue.DEFAULT_MAX, sfxFileSecs.computeIfAbsent(c.key, k -> {
+                    try {
+                        Double d = ffmpeg.probeDuration(f);
+                        return d == null || d <= 0 ? SfxCue.DEFAULT_MAX : d;
+                    } catch (Exception e) {
+                        return SfxCue.DEFAULT_MAX;
+                    }
+                }));
+                len = Math.max(0.5, Math.min(len, dur - start));
+                sfx.add(f);
+                sfxParts.add(new SfxPart(0, each, start, len));
+                sfxFp.append(c.key).append(':').append(fp(f)).append(String.format(Locale.ROOT, "@%.3f+%.3f,", start, len));
             }
             if (!sfx.isEmpty()) sfxScenes++;
             String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + SubtitleCard.VERSION + "|" + w + "x" + h
@@ -407,7 +430,7 @@ public class RenderService {
                     + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
                     + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text
                     + (paused ? String.format(Locale.ROOT, "|win=%.3f,%.3f", win[0], win[1]) : "")
-                    + (sfx.isEmpty() ? "" : "|sfx=" + sfxFp + String.format(Locale.ROOT, "%.3f", sfxVol)));
+                    + (sfx.isEmpty() ? "" : "|sfx3=" + sfxFp + String.format(Locale.ROOT, "%.3f", each)));
             Path cached = cache.resolve("seg-" + key + ".mp4");
             used.add(cached.getFileName().toString());
             concat.add("file '" + cached.toAbsolutePath().toString().replace('\\', '/').replace("'", "'\\''") + "'");
@@ -515,12 +538,13 @@ public class RenderService {
             }
             String agraph = null;
             if (!sfx.isEmpty()) {
-                List<Integer> idx = new ArrayList<>();
-                for (Path f : sfx) {
-                    a.addAll(List.of("-stream_loop", "-1", "-i", f.toString()));
-                    idx.add(nextInput++);
+                List<SfxPart> parts = new ArrayList<>();
+                for (int k = 0; k < sfx.size(); k++) {
+                    a.addAll(List.of("-stream_loop", "-1", "-i", sfx.get(k).toString()));
+                    SfxPart sp = sfxParts.get(k);
+                    parts.add(new SfxPart(nextInput++, sp.volume(), sp.start(), sp.length()));
                 }
-                agraph = sfxGraph(idx, sfxVol, dur, audio != null ? win[0] : 0);
+                agraph = sfxGraph(parts, audio != null ? win[0] : 0);
             }
             // The voice waits for the scene's lead.
             String voiceAf = (audio != null ? voiceDelay(win[0]) : "") + "apad";
@@ -623,32 +647,37 @@ public class RenderService {
     /** How many segments one ffmpeg run melts together (keeps the number of open files low on long videos). */
     private static final int XFADE_BATCH = 24;
 
+    /** One effect input of a scene: its loudness, the second of the scene it starts at, and how long it plays. */
+    record SfxPart(int input, double volume, double start, double length) {}
+
     /**
-     * Audio graph of a scene with sound effects: input 1 is the voice (or silence); each effect input loops, is set
-     * to {@code vol}, fades in at the start and out at the end of the scene ({@code dur}, not the crossfade tail),
-     * then dips while the voice speaks and is mixed under it. Output label [a]; the caller cuts it with -t.
+     * Audio graph of a scene with sound effects: input 1 is the voice (or silence); each effect input (looped, so a
+     * short file can fill a longer cue) is cut to its length, faded in and out, delayed to its start, then dips
+     * while the voice speaks and is mixed under it. Output label [a]; the caller cuts it with -t.
      */
-    static String sfxGraph(List<Integer> inputs, double vol, double dur) {
-        return sfxGraph(inputs, vol, dur, 0);
+    static String sfxGraph(List<SfxPart> parts) {
+        return sfxGraph(parts, 0);
     }
 
     /** Same, with the voice starting {@code voiceStart} seconds into the scene (its lead). */
-    static String sfxGraph(List<Integer> inputs, double vol, double dur, double voiceStart) {
+    static String sfxGraph(List<SfxPart> parts, double voiceStart) {
         String fmt = "aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo";
-        double fin = Math.min(0.3, dur / 6), fout = Math.min(0.6, dur / 4);
-        // Two effects together are each a little softer so the sum stays about as loud as one.
-        double each = inputs.size() > 1 ? vol * 0.75 : vol;
         StringBuilder g = new StringBuilder("[1:a]" + fmt + "," + voiceDelay(voiceStart) + "apad[vo];");
-        for (int k = 0; k < inputs.size(); k++) {
-            g.append(String.format(Locale.ROOT, "[%d:a]%s,volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.3f:d=%.2f[x%d];",
-                    inputs.get(k), fmt, each, fin, Math.max(0, dur - fout), fout, k));
+        for (int k = 0; k < parts.size(); k++) {
+            SfxPart sp = parts.get(k);
+            double len = sp.length(), fin = Math.min(0.15, len / 6), fout = Math.min(0.8, len / 3);
+            long ms = Math.round(sp.start() * 1000);
+            g.append(String.format(Locale.ROOT, "[%d:a]%s,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.3f:d=%.2f",
+                    sp.input(), fmt, len, sp.volume(), fin, len - fout, fout));
+            if (ms > 0) g.append(",adelay=").append(ms).append(":all=1");
+            g.append(",apad[x").append(k).append("];");
         }
-        if (inputs.size() == 1) g.append("[x0]anull[sx];");
+        if (parts.size() == 1) g.append("[x0]anull[sx];");
         else {
-            for (int k = 0; k < inputs.size(); k++) g.append("[x").append(k).append(']');
-            g.append("amix=inputs=").append(inputs.size()).append(":normalize=0:dropout_transition=0[sx];");
+            for (int k = 0; k < parts.size(); k++) g.append("[x").append(k).append(']');
+            g.append("amix=inputs=").append(parts.size()).append(":normalize=0:dropout_transition=0[sx];");
         }
-        g.append("[vo]asplit=2[v1][v2];[sx][v1]sidechaincompress=threshold=0.02:ratio=4:attack=20:release=500[sd];")
+        g.append("[vo]asplit=2[v1][v2];[sx][v1]sidechaincompress=threshold=0.1:ratio=2:attack=20:release=400[sd];")
                 .append("[v2][sd]amix=inputs=2:duration=first:normalize=0:dropout_transition=0[a]");
         return g.toString();
     }

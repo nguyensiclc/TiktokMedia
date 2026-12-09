@@ -118,16 +118,21 @@ final class AssistantPrompts {
               coverTitle, coverTeaser, tiktokTitle, tiktokCaption, characters:[{id,name,description,file}], sources:[file],
               slides (true = làm để đăng ảnh lướt, tối đa 34 cảnh; false = video: tối đa 18 cảnh / 3 phút, riêng explainer không giới hạn),
               seriesPart, seriesParts, seriesPlan (video lịch sử nhiều phần: phần mấy / tổng số phần / dàn ý cả loạt; null = video lẻ),
-              sfxVolume (âm lượng tiếng hiệu ứng 0–1, mặc định 0.35, 0 = tắt; tự nhỏ lại khi có giọng),
+              sfxVolume (âm lượng tiếng hiệu ứng 0–1, mặc định 0.5, 0 = tắt; tự nhỏ lại khi có giọng),
               queueState QUEUED|PREPARING|READY|POSTING|POSTED|FAILED|null, scheduledAt, queueError, queueStep}
             Scene {id, narration (lời đọc / lời hiện trên hình), imagePrompt, mediaFile (hình/clip trong assets/), mediaSource,
               audioFile, audioDuration (giọng đã tạo), duration, customDuration,
-              sfx: tiếng hiệu ứng của cảnh, 0–2 key trong thư viện (GET /api/sfx), VD ["cavalry_charge","war_drums"],
+              sfx: tiếng hiệu ứng của cảnh, 0–2 đoạn ngắn {key (trong thư viện, GET /api/sfx), at (vài chữ chép đúng từ lời đọc
+                của cảnh, nơi tiếng bắt đầu; null = ngay đầu cảnh, tức vang trong lúc lead), length (giây 1–8; null = độ dài
+                file, tối đa 4)}, VD [{"key":"shout_charge","at":"xông thẳng vào","length":3}],
+              sfxLevel: độ to tiếng hiệu ứng của cảnh "soft" | null (vừa) | "loud",
               lead: số giây chỉ có hình + tiếng hiệu ứng trước khi lời hiện / giọng vào (0–5, bỏ trống = 0),
               hold: số giây giữ hình sau khi hết lời (0–5); narration "" = cảnh không lời, dài đúng duration giây}
-            TIẾNG HIỆU ỨNG: khi viết kịch bản, app tự chọn tiếng cho từng cảnh (kiếm chém, ngựa phi, trống trận, mưa tên…); \
+            TIẾNG HIỆU ỨNG: khi viết kịch bản, app chỉ cho tiếng vào khoảng 1/3 số cảnh, đúng khoảnh khắc hành động (kiếm chém, \
+              ngựa phi, mưa tên, tiếng hô "Xông lên!", "Tiến công!", "Chém!", "Rút lui!", "Chạy đi!"…); mỗi tiếng chỉ vang vài \
+              giây từ chữ được chọn trong lời đọc, không kéo dài cả cảnh; \
               khi xuất video, tiếng được trộn nhỏ dưới giọng. Đổi tiếng của cảnh: sửa scenes[].sfx rồi PUT dự án và xuất lại; \
-              to/nhỏ/tắt: sfxVolume. Loại nào thư viện chưa có file thì bị bỏ qua (log xuất video báo tên) → nhắc anh thêm \
+              to/nhỏ/tắt cả video: sfxVolume; to/nhỏ riêng một cảnh: scenes[].sfxLevel. Loại nào thư viện chưa có file thì bị bỏ qua (log xuất video báo tên) → nhắc anh thêm \
               file trong Cài đặt → Tiếng hiệu ứng (file miễn phí bản quyền, VD Pixabay, Mixkit).
             Niche: history = chiến tranh/lịch sử (mặc định; 7 phần cố định, thường 34 cảnh, chỉ dữ kiện thật);
               story = truyện/cổ tích;

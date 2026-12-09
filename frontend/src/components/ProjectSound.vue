@@ -20,7 +20,7 @@ function setVolume(e) {
   emit('changed')
 }
 
-const sfxVolume = computed(() => props.project.sfxVolume ?? 0.35)
+const sfxVolume = computed(() => props.project.sfxVolume ?? 0.5)
 function setSfxVolume(e) {
   props.project.sfxVolume = Number(e.target.value)
   emit('changed')

@@ -47,18 +47,29 @@ const sourceLabel = { flow: 'Google Flow', canva: 'Canva', upload: 'Tải lên' 
 
 // Sound effects of this scene (keys of the library), at most 2.
 loadSfxKinds()
-const sfx = computed(() => props.scene.sfx || [])
+// Each is a short cue {key, at, length}: it plays `length` seconds from the words `at` of the narration.
+// Old projects may still hold plain keys.
+const sfx = computed(() => (props.scene.sfx || []).map((c) => (typeof c === 'string' ? { key: c, at: null, length: null } : c)))
 const kindOf = (key) => sfxKinds.value.find((k) => k.key === key)
-const addable = computed(() => sfxKinds.value.filter((k) => !sfx.value.includes(k.key)))
+const addable = computed(() => sfxKinds.value.filter((k) => !sfx.value.some((c) => c.key === k.key)))
 function addSfx(e) {
   const key = e.target.value
   e.target.value = ''
   if (!key || sfx.value.length >= SFX_PER_SCENE) return
-  props.scene.sfx = [...sfx.value, key]
+  props.scene.sfx = [...sfx.value, { key, at: null, length: 3 }]
+  emit('change')
+}
+function setCue(key, field, value) {
+  props.scene.sfx = sfx.value.map((c) => (c.key === key ? { ...c, [field]: value } : c))
+  emit('change')
+}
+// Loudness of this scene's effects: soft / normal (null) / loud.
+function setSfxLevel(e) {
+  props.scene.sfxLevel = e.target.value || null
   emit('change')
 }
 function removeSfx(key) {
-  props.scene.sfx = sfx.value.filter((k) => k !== key)
+  props.scene.sfx = sfx.value.filter((c) => c.key !== key)
   emit('change')
 }
 </script>
@@ -110,15 +121,29 @@ function removeSfx(key) {
 
       <div class="row actions sfx">
         <span class="muted">Tiếng hiệu ứng:</span>
-        <span v-for="k in sfx" :key="k" class="badge chip" :class="{ missing: sfxKinds.length && !kindOf(k)?.file }"
-              :title="sfxKinds.length && !kindOf(k)?.file ? 'Thư viện chưa có file cho tiếng này (Cài đặt → Tiếng hiệu ứng)' : ''">
-          {{ kindOf(k)?.label || k }}
-          <button class="x" :aria-label="'Bỏ ' + (kindOf(k)?.label || k)" @click="removeSfx(k)">×</button>
+        <span v-for="c in sfx" :key="c.key" class="badge chip" :class="{ missing: sfxKinds.length && !kindOf(c.key)?.file }"
+              :title="sfxKinds.length && !kindOf(c.key)?.file ? 'Thư viện chưa có file cho tiếng này (Cài đặt → Tiếng hiệu ứng)' : ''">
+          {{ kindOf(c.key)?.label || c.key }}
+          <span class="cue-label">từ</span>
+          <input class="cue-at" :value="c.at || ''" placeholder="đầu cảnh" :aria-label="'Bắt đầu ở chữ (chép từ lời đọc) cho ' + (kindOf(c.key)?.label || c.key)"
+                 title="Vài chữ chép đúng từ lời đọc: tiếng bắt đầu khi giọng đọc tới đó"
+                 @change="setCue(c.key, 'at', $event.target.value.trim() || null)" />
+          <input class="cue-len" type="number" min="1" max="8" step="0.5" :value="c.length ?? ''" placeholder="auto"
+                 :aria-label="'Số giây cho ' + (kindOf(c.key)?.label || c.key)" title="Số giây tiếng vang (1–8)"
+                 @change="setCue(c.key, 'length', $event.target.value === '' ? null : Number($event.target.value))" />
+          <span class="cue-label">s</span>
+          <button class="x" :aria-label="'Bỏ ' + (kindOf(c.key)?.label || c.key)" @click="removeSfx(c.key)">×</button>
         </span>
         <span v-if="!sfx.length" class="muted">không có</span>
         <select v-if="sfx.length < SFX_PER_SCENE && addable.length" class="add" aria-label="Thêm tiếng hiệu ứng" @change="addSfx">
           <option value="">+ Thêm tiếng…</option>
           <option v-for="k in addable" :key="k.key" :value="k.key">{{ k.label }}{{ k.file ? '' : ' (chưa có file)' }}</option>
+        </select>
+        <select v-if="sfx.length" class="add" aria-label="Độ to tiếng hiệu ứng của cảnh" title="Độ to tiếng hiệu ứng của cảnh này"
+                :value="scene.sfxLevel || ''" @change="setSfxLevel">
+          <option value="soft">Nhỏ</option>
+          <option value="">Vừa</option>
+          <option value="loud">To</option>
         </select>
       </div>
 
@@ -180,6 +205,10 @@ audio { height: 30px; min-width: 160px; }
 .chip.missing { border-color: var(--warn); color: var(--warn); }
 .chip .x { border: 0; background: none; padding: 0 2px; cursor: pointer; color: inherit; font-size: 14px; line-height: 1; }
 .sfx .add { width: auto; font-size: 12px; padding: 2px 6px; }
+.chip .cue-label { opacity: 0.7; }
+.chip input { font-size: 12px; padding: 1px 4px; height: auto; }
+.chip .cue-at { width: 120px; }
+.chip .cue-len { width: 48px; }
 .photo-ref { gap: 8px; align-items: center; margin-top: 4px; font-size: 12px; }
 .photo-ref img { width: 64px; height: 40px; object-fit: cover; border-radius: 4px; display: block; }
 @media (max-width: 820px) {

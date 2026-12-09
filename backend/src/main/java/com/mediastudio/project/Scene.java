@@ -19,8 +19,13 @@ public class Scene {
     public String mediaFile;
     /** Where the media came from: flow, canva, upload. */
     public String mediaSource;
-    /** Sound effects played under this scene (keys of SfxLibrary.KINDS, at most 2), e.g. ["horse_gallop", "war_drums"]. */
-    public java.util.List<String> sfx = new java.util.ArrayList<>();
+    /**
+     * Sound effects of this scene (at most 2): each plays a few seconds from a word of the narration, e.g.
+     * [{"key": "shout_charge", "at": "xông thẳng vào", "length": 3}]. Old plain keys read as cues at the start.
+     */
+    public java.util.List<com.mediastudio.render.SfxCue> sfx = new java.util.ArrayList<>();
+    /** How loud this scene's effects are: soft, normal (null) or loud — see SfxLibrary.gain. */
+    public String sfxLevel;
     /** File name inside assets/ (wav). */
     public String audioFile;
     /** Seconds, measured with ffprobe. */

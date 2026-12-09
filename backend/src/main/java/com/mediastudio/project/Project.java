@@ -121,7 +121,7 @@ public class Project {
      * They also dip while someone is speaking.
      */
     public Double sfxVolume = DEFAULT_SFX_VOLUME;
-    public static final double DEFAULT_SFX_VOLUME = 0.35;
+    public static final double DEFAULT_SFX_VOLUME = 0.5;
 
     /** Cover slide (first picture of the swipe-through set): story title, a one-line teaser and the scene whose
      *  picture is the background (1-based). Written by Claude when blank; editable. */

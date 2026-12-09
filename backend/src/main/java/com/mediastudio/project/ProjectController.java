@@ -87,7 +87,8 @@ public class ProjectController {
                 // Left out = unchanged (like sfx), so a client that does not know these fields keeps them; 0 clears.
                 if (in.lead != null) s.lead = Scene.pause(in.lead);
                 if (in.hold != null) s.hold = Scene.pause(in.hold);
-                if (in.sfx != null) s.sfx = com.mediastudio.render.SfxLibrary.clean(in.sfx);
+                if (in.sfx != null) s.sfx = com.mediastudio.render.SfxLibrary.cleanCues(in.sfx);
+                s.sfxLevel = com.mediastudio.render.SfxLibrary.cleanLevel(in.sfxLevel);
                 next.add(s);
             }
             p.scenes = next;
@@ -257,7 +258,8 @@ public class ProjectController {
             b.customDuration = a.customDuration;
             b.lead = a.lead;
             b.hold = a.hold;
-            b.sfx = a.sfx == null ? new java.util.ArrayList<>() : new java.util.ArrayList<>(a.sfx);
+            b.sfx = com.mediastudio.render.SfxLibrary.cleanCues(a.sfx);
+            b.sfxLevel = a.sfxLevel;
             b.mediaSource = a.mediaSource;
             b.audioDuration = a.audioDuration;
             try {
