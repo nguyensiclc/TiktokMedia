@@ -62,12 +62,13 @@ public class FlowApiService {
     /**
      * HTTP timeout for one generate call with n prompts. The service works synchronously (prompts one after another,
      * ~30 s each) and answers only when every picture is fully rendered, so the client just waits:
-     * n × 60 s as the service recommends plus a 120 s margin, never less than the minimum set in Settings.
+     * n × 60 s as the service recommends plus a 360 s margin, never less than the minimum set in Settings.
      */
     Duration timeout(int n) {
         long min = Math.max(120, settings.get().flowApiTimeoutSec);
-        // + 120 s margin: one picture Flow is slow on (the service waits up to 120 s for it) must not throw away the others
-        return Duration.ofSeconds(Math.max(min, 60L * Math.max(1, n) + 120));
+        // + 360 s margin: one picture Flow is slow on (the service waits up to 120 s for it), or a few
+        // "high traffic, try again later" resends (20 + 40 + 60 s of waiting), must not throw away the others
+        return Duration.ofSeconds(Math.max(min, 60L * Math.max(1, n) + 360));
     }
 
     /** GET /api/v1/health. Returns null when healthy, else a short reason. */

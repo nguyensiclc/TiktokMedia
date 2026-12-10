@@ -37,7 +37,11 @@ public class RenderService {
 
     private final SfxLibrary sfxLibrary;
 
-    public RenderService(ProjectService projects, FfmpegService ffmpeg, JobService jobs, ClaudeCli claude, SfxLibrary sfxLibrary) {
+    private final SubjectFinder subjects;
+
+    public RenderService(ProjectService projects, FfmpegService ffmpeg, JobService jobs, ClaudeCli claude, SfxLibrary sfxLibrary,
+                         SubjectFinder subjects) {
+        this.subjects = subjects;
         this.projects = projects;
         this.ffmpeg = ffmpeg;
         this.jobs = jobs;
@@ -196,7 +200,8 @@ public class RenderService {
                 Path src = tmp.resolve(String.format("src-%03d.png", i));
                 ffmpeg.run(List.of("-i", media.toString(), "-frames:v", "1", "-vf",
                         "scale=" + w + ":" + h + ":force_original_aspect_ratio=increase,setsar=1", "-update", "1", "-y", src.toString()), tmp, ctx);
-                rgb = SlideCard.render(ImageIO.read(src.toFile()), text, w, h);
+                double[] keep = subjects.keepBand(media);
+                rgb = SlideCard.render(ImageIO.read(src.toFile()), text, w, h, keep);
             } else {
                 Path base = tmp.resolve(String.format("base-%03d.png", i));
                 ffmpeg.run(List.of("-i", media.toString(), "-frames:v", "1", "-vf",
