@@ -18,6 +18,11 @@ final class SlideCard {
     private SlideCard() {}
 
     static BufferedImage render(BufferedImage src, String text, int w, int h) {
+        return render(src, text, w, h, null);
+    }
+
+    /** @param subject rows of the picture that must stay in view ({top, bottom}, 0..1 of its height, from SubjectFinder), or null */
+    static BufferedImage render(BufferedImage src, String text, int w, int h, double[] subject) {
         System.setProperty("java.awt.headless", "true");
         text = Normalizer.normalize(text == null ? "" : text.trim(), Normalizer.Form.NFC);
         // Prose sentences on separate lines read better as one paragraph (no 1-word lines);
@@ -26,8 +31,8 @@ final class SlideCard {
         if (paras.length > 1 && text.replaceAll("\\R+", "").length() / (double) paras.length > 45) {
             text = String.join(" ", paras).replaceAll("\\s+", " ");
         }
-        if (h >= w * 1.7) return phone(src, text, w, h, true);   // 9:16
-        if (h >= w * 0.95) return phone(src, text, w, h, false); // 3:4, 4:5, 1:1
+        if (h >= w * 1.7) return phone(src, text, w, h, true, subject);   // 9:16
+        if (h >= w * 0.95) return phone(src, text, w, h, false, subject); // 3:4, 4:5, 1:1
         boolean portrait = h > w * 1.2;
         int shortSide = Math.min(w, h);
 
@@ -132,7 +137,7 @@ final class SlideCard {
      * </ul>
      * Behind the text: the same picture blurred and darkened, so band and picture read as one image.
      */
-    private static BufferedImage phone(BufferedImage src, String text, int w, int h, boolean tall) {
+    private static BufferedImage phone(BufferedImage src, String text, int w, int h, boolean tall, double[] subject) {
         String mode = tall ? phoneMode : "fill";
         BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = out.createGraphics();
@@ -181,7 +186,7 @@ final class SlideCard {
             double sc = Math.min(w * 0.92 / src.getWidth(), availH / (src.getHeight() * keep));
             int dw = (int) Math.round(src.getWidth() * sc), fullH = (int) Math.round(src.getHeight() * sc);
             int dh = Math.min(fullH, availH);
-            int off = bestCrop(src, sc, fullH - dh, dh);
+            int off = bestCrop(src, sc, fullH - dh, dh, subject, 0);
             int dx = (w - dw) / 2, dy = picTop + (availH - dh) / 2;
             float rr = w * 0.035f;
             for (int i = 6; i >= 1; i--) {
@@ -198,7 +203,7 @@ final class SlideCard {
             int regionH = safeBottom - picTop;
             double sc = Math.max((double) w / src.getWidth(), (double) regionH / src.getHeight());
             int cw = (int) Math.ceil(src.getWidth() * sc), ch = (int) Math.ceil(src.getHeight() * sc);
-            int off = bestCrop(src, sc, ch - regionH, regionH);
+            int off = bestCrop(src, sc, ch - regionH, regionH, subject, (int) Math.ceil(fade));
             BufferedImage pic = new BufferedImage(w, regionH, BufferedImage.TYPE_INT_ARGB);
             Graphics2D pg = pic.createGraphics();
             pg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
@@ -219,7 +224,7 @@ final class SlideCard {
         pg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
         pg.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
         int cleanH = tall ? (int) Math.max(0, h * PhoneSafeArea.BOTTOM - picTop) : (int) (regionH * 0.9);
-        int offset = bestCrop(src, s, ch - regionH, cleanH);
+        int offset = bestCrop(src, s, ch - regionH, cleanH, subject, picTop > 0 ? (int) Math.ceil(fade) : 0);
         pg.drawImage(src, (w - cw) / 2, -offset, cw, ch, null);
         if (picTop > 0) {
             // soft top edge: the picture melts into the band instead of a hard line
@@ -271,7 +276,29 @@ final class SlideCard {
      * @param maxOffset scaled pixels that must be trimmed in total; @param cleanH height of the uncovered part
      */
     static int bestCrop(BufferedImage src, double scale, int maxOffset, int cleanH) {
+        return bestCrop(src, scale, maxOffset, cleanH, null, 0);
+    }
+
+    /**
+     * Same, but the rows in {@code keep} (the main character's face, from SubjectFinder) always stay in view, below
+     * the first {@code topPad} pixels (where the picture fades into the text band). When they cannot all fit, the top
+     * of {@code keep} wins: a face cut at the chin beats a head cut off.
+     */
+    static int bestCrop(BufferedImage src, double scale, int maxOffset, int cleanH, double[] keep, int topPad) {
         if (maxOffset <= 0) return 0;
+        int lo = 0, hi = maxOffset;
+        if (keep != null) {
+            double sh = src.getHeight() * scale;
+            int mustLo = (int) Math.ceil(keep[1] * sh - cleanH);           // bottom of the face in view
+            int mustHi = (int) Math.floor(keep[0] * sh - topPad);          // top of the head below the fade
+            if (mustLo <= mustHi) {
+                lo = Math.max(0, Math.min(maxOffset, mustLo));
+                hi = Math.max(0, Math.min(maxOffset, mustHi));
+                if (lo > hi) return Math.max(0, Math.min(maxOffset, mustHi));
+            } else {
+                return Math.max(0, Math.min(maxOffset, mustHi));
+            }
+        }
         int sh = Math.max(16, src.getHeight() / 8), sw = Math.max(8, src.getWidth() / 8);
         BufferedImage small = resize(src, sw, sh);
         double[] row = new double[sh];
@@ -284,11 +311,11 @@ final class SlideCard {
             row[y] = e;
         }
         double toSmall = (double) sh / (src.getHeight() * scale);
-        int best = (int) Math.round(maxOffset * 0.4);
+        int best = Math.max(lo, Math.min(hi, (int) Math.round(maxOffset * 0.4)));
         double bestScore = -1;
         int steps = 40;
         for (int i = 0; i <= steps; i++) {
-            int off = (int) Math.round(maxOffset * (double) i / steps);
+            int off = lo + (int) Math.round((hi - lo) * (double) i / steps);
             int a = (int) (off * toSmall), b = (int) Math.min(sh, (off + cleanH) * toSmall);
             double e = 0;
             for (int y = a; y < b; y++) e += row[y];
