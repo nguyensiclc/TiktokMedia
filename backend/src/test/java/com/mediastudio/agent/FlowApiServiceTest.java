@@ -107,11 +107,11 @@ class FlowApiServiceTest {
 
     @Test
     void timeoutFollowsServiceRecommendation() {
-        // n × 60 + 120 s margin, never below the minimum from Settings
-        assertEquals(180, svc.timeout(1).toSeconds());
-        assertEquals(240, svc.timeout(2).toSeconds());
-        assertEquals(360, svc.timeout(4).toSeconds());
-        assertEquals(720, svc.timeout(10).toSeconds());
+        // n × 60 + 360 s margin (a slow picture or a few "high traffic" resends), never below the minimum from Settings
+        assertEquals(420, svc.timeout(1).toSeconds());
+        assertEquals(480, svc.timeout(2).toSeconds());
+        assertEquals(600, svc.timeout(4).toSeconds());
+        assertEquals(960, svc.timeout(10).toSeconds());
     }
 
     @Test
