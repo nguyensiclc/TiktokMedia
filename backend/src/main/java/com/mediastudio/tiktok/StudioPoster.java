@@ -171,6 +171,129 @@ public class StudioPoster {
         });
     }
 
+    /**
+     * Posts the last render as a TikTok VIDEO through TikTok Studio, on the project's channel (no TikTok API, so any
+     * channel in the list works). The caller checks the length (TikTok's 3-minute rule for this app).
+     * @param caption null = the project's TikTok caption (title + caption, as TikTok videos have one description)
+     */
+    public Job postVideo(String projectId, String privacy, String caption, boolean aiLabel, boolean draft) {
+        Project p = projects.get(projectId);
+        if (!PRIVACY.containsKey(privacy)) throw new IllegalArgumentException("Hãy chọn ai được xem bài đăng");
+        if (p.lastRender == null || !Files.exists(projects.file(projectId, "output", p.lastRender))) {
+            throw new IllegalArgumentException("Chưa có video: hãy Xuất video trước");
+        }
+        if (AgentService.profileInUse(profile(p))) {
+            throw new IllegalStateException("Chrome đang mở với profile của kênh TikTok này: hãy thoát Chrome rồi bấm lại");
+        }
+        String text = caption != null ? caption.trim() : videoCaption(p.tiktokTitle, p.tiktokCaption);
+        String finalText = text.length() > 2200 ? text.substring(0, 2200) : text;
+        return jobs.start("tiktok-studio", "TikTok Studio: " + (draft ? "lưu nháp" : "đăng") + " video", projectId, null, ctx -> {
+            Path dir = projects.dir(projectId);
+            Path video = projects.file(projectId, "output", p.lastRender).toAbsolutePath();
+            Channel chan = channel(p);
+            ctx.log("▶ Kênh TikTok: " + label(chan));
+            ctx.log("▶ Mở TikTok Studio, tải video " + p.lastRender + " lên, chế độ xem: " + PRIVACY.get(privacy) + (draft ? ", lưu nháp" : ""));
+            Path out = dir.resolve(RESULT);
+            Files.deleteIfExists(out);
+            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-tiktok.json"), projects.folder(projectId, "downloads"), profile(p));
+            String steps = videoPrompt(video.toString(), finalText, PRIVACY.get(privacy), aiLabel);
+            claude.run(draft ? videoDraftPrompt(steps) : steps,
+                    "You operate TikTok Studio in a browser for the account owner, who asked for this post and approved"
+                            + " every step described. Work autonomously; never ask questions. Never solve captchas or"
+                            + " security checks.", dir, cfg, List.of("mcp__playwright", "Write"), ctx);
+            if (!Files.exists(out)) throw new IOException("Claude không báo kết quả (" + RESULT + ")");
+            JsonNode r = projects.mapper().readTree(out.toFile());
+            String status = r.path("status").asText("FAILED");
+            String msg = r.path("message").asText("");
+            switch (status) {
+                case "POSTED", "DRAFTED" -> {
+                    Project.TiktokPost post = new Project.TiktokPost();
+                    post.mode = "POSTED".equals(status) ? "studio-video" : "studio-video-draft";
+                    post.file = p.lastRender;
+                    post.privacy = privacy;
+                    post.status = "POSTED".equals(status) ? "POSTED_VIA_STUDIO" : "DRAFT_VIA_STUDIO";
+                    post.channel = label(chan);
+                    projects.mutate(projectId, pr -> pr.tiktokPosts.add(0, post));
+                    ctx.log("✔ " + ("POSTED".equals(status) ? "Đã đăng video lên" : "Đã lưu video vào bản nháp") + " TikTok " + label(chan) + ". " + msg);
+                }
+                case "NEED_LOGIN" -> throw new IOException("Kênh TikTok " + label(chan) + " chưa đăng nhập: bấm \"Đăng nhập\" ở kênh đó, đăng nhập rồi thoát Chrome");
+                case "BLOCKED" -> throw new IOException("TikTok yêu cầu xác minh (captcha/bảo mật): hãy mở Chrome, tự xác minh rồi thử lại. " + msg);
+                default -> throw new IOException("Không đăng được: " + msg);
+            }
+        });
+    }
+
+    /** A TikTok video has one description: the title as its first line, then the caption. */
+    static String videoCaption(String title, String caption) {
+        String t = title == null ? "" : title.replace('\n', ' ').trim();
+        String c = caption == null ? "" : caption.trim();
+        if (t.isEmpty()) return c;
+        if (c.isEmpty() || c.startsWith(t)) return c.isEmpty() ? t : c;
+        return t + "\n\n" + c;
+    }
+
+    static String videoPrompt(String file, String caption, String privacyLabel, boolean aiLabel) {
+        return """
+                Publish a VIDEO post on TikTok Studio with the Playwright browser tools. The page may be in Vietnamese
+                or English.
+
+                VIDEO FILE: %s
+                DESCRIPTION (type it exactly, keep the line breaks; empty = leave it empty):
+                <<<
+                %s
+                >>>
+                WHO CAN VIEW: %s
+
+                STEPS
+                1. browser_navigate to https://www.tiktok.com/tiktokstudio/upload and take a snapshot.
+                   - Login page or "Log in" / "Đăng nhập" button instead of the upload area: write the result NEED_LOGIN and stop.
+                   - Captcha, puzzle slider, "verify", "Xác minh", or any security check: do NOT try to solve it. Write
+                     BLOCKED (say what you saw) and stop.
+                2. Click the upload button ("Select video" / "Chọn video"; if it offers Video or Photo, choose VIDEO). When
+                   the file chooser opens, call browser_file_upload with the video path above.
+                3. Wait (browser_wait_for, check about every 20 s, up to 10 minutes) until the upload is finished and the
+                   post editor shows the video (upload progress at 100%% / "Uploaded" / "Đã tải lên", a cover preview).
+                   STUCK UPLOAD: if the progress does not move for about 2 minutes, cancel the upload ("Cancel" / "Hủy",
+                   confirm "Discard" / "Bỏ"), reload https://www.tiktok.com/tiktokstudio/upload and start again from
+                   step 2. At most 3 tries; then write FAILED with message "Tải video lên TikTok Studio bị treo 3 lần".
+                4. Description: click the description / caption editor, select everything (ControlOrMeta+A) and delete it
+                   (TikTok pre-fills it with the file name), then type the description line by line, pressing Enter
+                   between lines (two Enters for an empty line). When a mention ("@") suggestion list pops up, press
+                   Escape and go on. HASHTAGS must become real tags: for EACH hashtag type it ("#" + the word), wait about
+                   1 s for the suggestion list and click the suggestion whose text is exactly that hashtag; no exact
+                   match → press Escape and keep it as typed. One space between hashtags (never two). Check the editor
+                   afterwards (snapshot): the text matches the description.
+                5. Settings (open "Show more" / "Hiển thị thêm" if needed):
+                   - "Who can view this post" / "Ai có thể xem": choose %s.
+                   - %s
+                   - Leave everything else as it is (no branded content / promotion, no schedule: post now).
+                   - Keep the cover TikTok picked.
+                6. Click the red Post button ("Đăng" / "Post"). If a dialog asks to confirm or warns about something,
+                   read it: confirm a normal "post now?" question; if it is a content / copyright / policy warning, do not
+                   bypass it, write FAILED with the warning text and stop.
+                7. Wait (up to 3 minutes) for the success state: a "posted / uploaded" message ("Đã đăng", "Bài đăng của bạn
+                   đã được tải lên", "Your video has been uploaded") or the page moving to the content / posts list.
+                   Then CHECK it: open the posts list (https://www.tiktok.com/tiktokstudio/content), wait up to 3 minutes
+                   (reload every ~20 s) for a new row created just now with the description's first words, privacy "%s"
+                   (it may say "processing" / "đang xử lý" first). Only if that row is there is the status POSTED; if the
+                   post button was clicked but no row appears, use status FAILED with message "đã bấm Đăng nhưng chưa thấy
+                   bài trong danh sách".
+                   Take a final screenshot (browser_take_screenshot, filename "tiktok-studio-done.png").
+                8. Write ./%s (overwrite) as exactly one JSON object:
+                   {"status": "POSTED" | "NEED_LOGIN" | "BLOCKED" | "FAILED", "message": "<one short sentence, in Vietnamese>"}
+                Never click Post more than once. Do not log out, do not change account settings, do not delete anything.
+                Keep your final message short.
+                """.formatted(file, caption, privacyLabel, privacyLabel,
+                aiLabel ? "\"AI-generated content\" / \"Nội dung do AI tạo\": turn it ON (the pictures are AI-generated)."
+                        : "\"AI-generated content\" / \"Nội dung do AI tạo\": leave it as it is.",
+                privacyLabel, RESULT);
+    }
+
+    /** The video post steps, ending with "Save draft" instead of Post. */
+    static String videoDraftPrompt(String post) {
+        return draftPrompt(post).replaceFirst("Publish a VIDEO post", "Prepare a VIDEO post and SAVE IT AS A DRAFT (do NOT publish)");
+    }
+
     /** Turns the post instructions into "save as draft" ones: steps 1-5 stay, the Post click and its check are replaced. */
     static String draftPrompt(String post) {
         int a = post.indexOf("6. Click the red Post button");

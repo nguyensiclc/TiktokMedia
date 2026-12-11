@@ -1,6 +1,8 @@
 package com.mediastudio.project;
 
 import com.mediastudio.render.FfmpegService;
+import com.mediastudio.settings.Channel;
+import com.mediastudio.settings.SettingsService;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaTypeFactory;
@@ -20,8 +22,10 @@ import java.util.Map;
 public class ProjectController {
     private final ProjectService projects;
     private final FfmpegService ffmpeg;
+    private final SettingsService settings;
 
-    public ProjectController(ProjectService projects, FfmpegService ffmpeg) {
+    public ProjectController(ProjectService projects, FfmpegService ffmpeg, SettingsService settings) {
+        this.settings = settings;
         this.projects = projects;
         this.ffmpeg = ffmpeg;
     }
@@ -41,12 +45,26 @@ public class ProjectController {
         if (kind != null && !Project.KINDS.contains(kind)) {
             throw new IllegalArgumentException("Loại bài không hợp lệ: " + kind);
         }
-        String language = body.get("language");
+        // channelId: the channel this post goes to. A YouTube channel decides the language (its videos are in it).
+        String channelId = body.get("channelId");
+        Channel chan = channelId == null || channelId.isBlank() ? null : settings.get().channel(channelId);
+        if (channelId != null && !channelId.isBlank()) {
+            if (chan == null) throw new IllegalArgumentException("Không có kênh này: " + channelId);
+            if (kind != null && chan.youtube() != "youtube-video".equals(kind)) {
+                throw new IllegalArgumentException("Kênh " + chan.name + " là kênh " + (chan.youtube() ? "YouTube" : "TikTok")
+                        + ", không đăng được loại bài này");
+            }
+        }
+        String language = chan != null && chan.youtube() ? chan.language : body.get("language");
         new Project().applyLanguage(language); // fail before creating anything
         Project p = projects.create(body.get("name"), body.get("aspect"));
         return projects.mutate(p.id, pr -> {
             if (kind != null) pr.applyKind(kind);
             pr.applyLanguage(language);
+            if (chan != null) {
+                if (chan.youtube()) pr.youtubeChannelId = chan.id;
+                else pr.tiktokChannelId = chan.id;
+            }
         });
     }
 

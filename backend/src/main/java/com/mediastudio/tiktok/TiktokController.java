@@ -169,6 +169,25 @@ public class TiktokController {
     }
 
     /**
+     * Posts the last render as a TikTok video through TikTok Studio, on the chosen channel (no API, any channel).
+     * Body: {privacy, caption?, aiLabel?, draft?, channelId?}
+     */
+    @PostMapping("/projects/{id}/tiktok/studio-video")
+    public Job studioVideo(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        Project p = projects.get(id);
+        if (blank(p.lastRender)) throw new IllegalArgumentException("Chưa có video: hãy Xuất video trước");
+        Double length = ffmpeg.probeDuration(projects.file(id, "output", p.lastRender));
+        if (length != null && length > Project.VIDEO_MAX_SECONDS) {
+            throw new IllegalArgumentException(String.format(Locale.ROOT,
+                    "Video dài %d phút %02d giây, vượt giới hạn %d phút khi đăng TikTok. Hãy bớt cảnh hoặc rút gọn lời rồi xuất lại.",
+                    Math.round(length) / 60, Math.round(length) % 60, Project.VIDEO_MAX_SECONDS / 60));
+        }
+        studio.useChannel(id, str(body.get("channelId")));
+        return studio.postVideo(id, str(body.get("privacy")), str(body.get("caption")),
+                !Boolean.FALSE.equals(body.get("aiLabel")), Boolean.TRUE.equals(body.get("draft")));
+    }
+
+    /**
      * Body: {query?} — searches TikTok Studio's sound library (nothing is posted) → project.soundOptions with preview
      * clips in output/ (nhac-1.mp3 …) to listen to before posting. Empty query = a sound fitting the niche.
      */
