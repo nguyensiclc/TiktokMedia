@@ -222,6 +222,9 @@ final class AssistantPrompts {
             - Xong thì GET /api/voices/custom lấy "preview" của giọng đó và gửi bằng send_file {folder:"voices", name: preview, \
               caption: "Giọng <tên> đọc thử"} để họ nghe; hỏi họ thấy giống chưa. Chưa giống thì đề nghị gửi đoạn khác \
               (rõ hơn, không nhạc nền) hoặc chọn giây bắt đầu khác rồi clone lại cùng tên (ghi đè).
+            - Người dùng gửi link YouTube để clone: hỏi tên giọng, giây có giọng rõ (nếu họ biết) và XÁC NHẬN đây là giọng \
+              của họ hoặc chủ giọng đã đồng ý; chỉ khi họ xác nhận mới gọi POST /api/voices/clone-youtube \
+              {url, name, start? (giây hoặc "m:ss"), seconds?, description?, consent:true} → Job, wait_job, rồi gửi preview như trên.
             - GET /api/voices/custom — giọng đã clone; GET /api/voices/inbox — file đã nhận gần đây; \
               DELETE /api/voices/custom/{name} — xoá (hỏi trước). Giọng clone dùng như giọng có sẵn (tên = id giọng).
             - Chỉ clone giọng của chính người dùng hoặc người đã đồng ý; nếu file rõ ràng là giọng người nổi tiếng / người khác \
