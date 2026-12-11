@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { api, fileUrl } from '../api'
 import { ask } from '../confirm'
+import ChannelPicker from './ChannelPicker.vue'
 
 /** "List ảnh" mode: one image per scene to swipe through, instead of a video. */
 const props = defineProps({ project: Object, version: String, busy: Boolean })
@@ -22,14 +23,7 @@ watch(() => props.project.tiktokCaption, (c) => { if (c) caption.value = c })
 const title = ref(props.project.tiktokTitle || '')
 watch(() => props.project.tiktokTitle, (t) => { if (t) title.value = t })
 const tooMany = computed(() => (props.project.slideFiles || []).length > 35)
-async function openLogin() {
-  try {
-    const r = await api.tiktokStudioLogin()
-    msg.value = r.hint
-  } catch (e) {
-    msg.value = 'Không mở được Chrome: ' + e.message
-  }
-}
+const channelId = ref(props.project.tiktokChannelId || null)
 async function studio() {
   const n = Math.min(files.value.length, 35)
   const who = VIEW.find((v) => v.id === privacy.value).label
@@ -45,7 +39,7 @@ async function studio() {
       + " Bài đã đăng thì không đổi được nhạc nữa.",
     confirmLabel: "Đăng", icon: "send",
   })
-  if (ok) emit("studio", { privacy: privacy.value, title: title.value, caption: caption.value, aiLabel: aiLabel.value, draft: draft.value })
+  if (ok) emit("studio", { privacy: privacy.value, title: title.value, caption: caption.value, aiLabel: aiLabel.value, draft: draft.value, channelId: channelId.value })
 }
 
 const withText = ref(true)
@@ -178,10 +172,8 @@ function go(d) {
           Mở TikTok Studio trong Chrome riêng của Media Studio, tải các ảnh theo thứ tự, điền caption rồi bấm Đăng.
           Không dùng API của TikTok. Gặp captcha hay bước xác minh thì dừng lại để bạn tự xử lý.
         </p>
-        <div class="row">
-          <button class="small" type="button" @click="openLogin"><Icon name="key" /> Mở Chrome để đăng nhập TikTok</button>
-          <span class="muted small grow">Chỉ cần làm một lần. Đăng nhập xong hãy ĐÓNG cửa sổ Chrome đó rồi mới bấm Đăng.</span>
-        </div>
+        <ChannelPicker v-model="channelId" platform="tiktok" :language="project.language" />
+        <span class="muted small">Mỗi kênh đăng nhập một lần. Đăng nhập xong hãy THOÁT cửa sổ Chrome đó rồi mới bấm Đăng.</span>
         <p v-if="tooMany" class="warn small">TikTok cho tối đa 35 ảnh mỗi bài: chỉ 35 ảnh đầu được đăng.</p>
         <div class="row" style="justify-content:space-between">
           <label class="small" style="margin:0">Tiêu đề, caption và hashtag</label>

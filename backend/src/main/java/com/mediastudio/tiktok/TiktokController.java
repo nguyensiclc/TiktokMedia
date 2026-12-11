@@ -163,6 +163,7 @@ public class TiktokController {
     /** Posts the exported swipe photos through TikTok Studio in the browser. Body: {privacy, caption?, aiLabel?, title?, draft?}: draft = "Save draft" instead of Post */
     @PostMapping("/projects/{id}/tiktok/studio-post")
     public Job studioPost(@PathVariable String id, @RequestBody Map<String, Object> body) {
+        studio.useChannel(id, str(body.get("channelId")));
         return studio.post(id, str(body.get("privacy")), str(body.get("caption")), str(body.get("title")),
                 !Boolean.FALSE.equals(body.get("aiLabel")), Boolean.TRUE.equals(body.get("draft")), str(body.get("sound")));
     }
@@ -173,6 +174,7 @@ public class TiktokController {
      */
     @PostMapping("/projects/{id}/tiktok/sounds")
     public Job findSounds(@PathVariable String id, @RequestBody(required = false) Map<String, Object> body) {
+        if (body != null) studio.useChannel(id, str(body.get("channelId")));
         return studio.findSounds(id, body == null ? null : str(body.get("query")));
     }
 

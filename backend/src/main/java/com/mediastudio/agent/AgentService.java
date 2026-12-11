@@ -662,8 +662,20 @@ public class AgentService {
         return v.isEmpty() || "null".equals(v) ? null : v;
     }
 
-    /** Chrome keeps <profile>/lockfile open while running; a stale one can be deleted. */
+    /**
+     * Is Chrome running with this profile? Windows: Chrome keeps <profile>/lockfile open (a stale one can be deleted).
+     * macOS / Linux: <profile>/SingletonLock is a symlink to "host-pid"; it counts while that process is alive.
+     */
     public static boolean profileInUse(Path profile) {
+        Path singleton = profile.resolve("SingletonLock");
+        if (Files.isSymbolicLink(singleton)) {
+            try {
+                String target = Files.readSymbolicLink(singleton).toString();
+                long pid = Long.parseLong(target.substring(target.lastIndexOf('-') + 1));
+                if (ProcessHandle.of(pid).map(ProcessHandle::isAlive).orElse(false)) return true;
+            } catch (IOException | NumberFormatException ignored) {
+            }
+        }
         Path lock = profile.resolve("lockfile");
         if (!Files.exists(lock)) return false;
         try {

@@ -41,6 +41,7 @@ public class YoutubeController {
     @PostMapping("/projects/{id}/youtube/post")
     public Job post(@PathVariable String id, @RequestBody Map<String, Object> body) {
         Object end = body.get("endScreen");
+        youtube.useChannel(id, str(body.get("channelId")));
         return youtube.post(id, str(body.get("visibility")), str(body.get("scheduleAt")),
                 end == null || Boolean.parseBoolean(String.valueOf(end)));
     }
@@ -51,6 +52,7 @@ public class YoutubeController {
     @PostMapping("/projects/{id}/youtube/auto")
     public Job auto(@PathVariable String id, @RequestBody Map<String, Object> body) {
         Object end = body.get("endScreen");
+        youtube.useChannel(id, str(body.get("channelId")));
         return youtube.auto(id, str(body.get("visibility")), str(body.get("scheduleAt")),
                 end == null || Boolean.parseBoolean(String.valueOf(end)));
     }

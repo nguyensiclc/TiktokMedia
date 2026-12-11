@@ -45,4 +45,13 @@ class EnglishVideoTest {
         assertFalse(KokoroService.isVoice(null));
         assertTrue(KokoroService.VOICES.stream().allMatch(v -> v.id().charAt(0) == 'a' || v.id().charAt(0) == 'b'));
     }
+
+    @Test
+    void englishDescriptionHeadings() {
+        String d = YoutubeService.description("Intro", java.util.List.of("0:00 A", "0:30 B", "1:10 C"), "",
+                java.util.List.of("Lascaux"), "", "", java.util.List.of(), true);
+        assertTrue(d.contains("Chapters:"));
+        assertTrue(d.contains("Mentioned in the video:"));
+        assertFalse(d.contains("Nội dung"));
+    }
 }

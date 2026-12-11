@@ -183,6 +183,10 @@ public class Project {
     public String tiktokTitle = "";
     /** Uploads to TikTok made from this project. */
     public List<TiktokPost> tiktokPosts = new ArrayList<>();
+    /** TikTok channel (AppSettings.channels id) this project posts to; null = the default one for its language. */
+    public String tiktokChannelId;
+    /** YouTube channel (AppSettings.channels id) this project uploads to; null = the default one for its language. */
+    public String youtubeChannelId;
 
     // --- YouTube (posted through YouTube Studio in the browser, see youtube/YoutubePoster) ---
     /** Video title on YouTube (max 100 chars), written by Claude from the script and editable. */
@@ -203,6 +207,8 @@ public class Project {
     public List<YoutubePost> youtubePosts = new ArrayList<>();
 
     public static class YoutubePost {
+        /** Name of the channel it went to (null = posted before channels existed). */
+        public String channel;
         /** PRIVATE | UNLISTED | PUBLIC | SCHEDULE */
         public String visibility;
         /** For SCHEDULE: when it goes public (Vietnam time, "yyyy-MM-dd HH:mm"). */
@@ -230,6 +236,8 @@ public class Project {
     }
 
     public static class TiktokPost {
+        /** Name of the channel it went to (null = posted before channels existed). */
+        public String channel;
         public String publishId;
         /** draft (inbox) or direct */
         public String mode;

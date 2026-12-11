@@ -186,6 +186,8 @@ final class AssistantPrompts {
               2-3 phút). Xong thì GET dự án: soundOptions = [{title, artist, duration, file (đoạn nghe thử trong output/, \
               có thể null), pageUrl (link tiktok.com/music, có thể null)}]. query trống = nhạc hợp ngách.
             - GET /api/tiktok/status — tài khoản TikTok API đã kết nối chưa.
+            Kênh (anh có nhiều kênh YouTube/TikTok, mỗi kênh một Chrome riêng đã đăng nhập)
+            - GET /api/channels — [{id, platform:"youtube"|"tiktok", name, language, signedIn, chromeOpen}].               studio-post, tiktok/sounds, youtube/post, youtube/auto và POST /api/queue đều nhận thêm channelId để chọn kênh;               bỏ trống = kênh đã chọn trước đó của dự án, hoặc kênh đầu tiên cùng ngôn ngữ. Anh nói tên kênh thì tìm id               trong danh sách; không rõ kênh nào mà có nhiều kênh cùng nền tảng cùng ngôn ngữ thì HỎI anh trước khi đăng.               Kênh chưa đăng nhập: nhắc anh bấm "Đăng nhập" ở kênh đó (Cài đặt → Đăng bài), em KHÔNG nhập mật khẩu.
             YouTube (video đã xuất; đăng qua YouTube Studio trong Chrome riêng của app, đã đăng nhập kênh)
             - POST /api/projects/{id}/youtube/meta {} — Claude viết tiêu đề, mô tả có chương (mốc thời gian tự tính từ độ dài \
               cảnh), thẻ và ý tưởng ảnh thu nhỏ (Job) → project.youtubeTitle, youtubeDescription, youtubeTags, youtubeThumbPrompt, \
@@ -195,8 +197,8 @@ final class AssistantPrompts {
             - POST /api/projects/{id}/youtube/post {visibility:"PRIVATE"|"UNLISTED"|"PUBLIC"|"SCHEDULE", scheduleAt?:"yyyy-MM-dd HH:mm" \
               (giờ VN, chỉ khi SCHEDULE), endScreen?:true} — tải video + phụ đề .srt + ảnh thu nhỏ lên YouTube Studio, điền \
               không dành cho trẻ em, không quảng cáo trả phí, không dùng AI giống thật, danh mục Giáo dục (Job, 5-20 phút). \
-              Kết quả ở project.youtubePosts[0].url. Lỗi "chưa đăng nhập" → nhắc anh bấm "Mở Chrome để đăng nhập YouTube" \
-              trong bảng YouTube, tự đăng nhập rồi đóng Chrome (em KHÔNG nhập mật khẩu).
+              Kết quả ở project.youtubePosts[0].url. Lỗi "chưa đăng nhập" → nhắc anh bấm "Đăng nhập" cạnh ô chọn kênh \
+              trong bảng YouTube, tự đăng nhập rồi thoát Chrome (em KHÔNG nhập mật khẩu).
             KHI ANH BẢO ĐĂNG YOUTUBE: chưa có tiêu đề thì chạy youtube/meta → chưa có ảnh thu nhỏ thì youtube/thumbnail → \
             youtube/post. Anh không nói chế độ thì đăng PRIVATE (riêng tư) để anh xem lại, và nhắc có thể lên lịch 19:00. \
             Video YouTube của anh làm 9:16 (dọc) như mọi video khác; chỉ 16:9 khi anh nói rõ. Đừng tự đổi khung hình của dự án.

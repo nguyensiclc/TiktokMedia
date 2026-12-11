@@ -1,6 +1,8 @@
 package com.mediastudio.settings;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** User-editable settings, persisted to ~/.mediastudio/settings.json. */
 public class AppSettings {
@@ -109,6 +111,91 @@ public class AppSettings {
 
     public Path workspace() {
         return Path.of(workspaceDir);
+    }
+
+    /** Chrome profile for uploading English videos (signed in to the English channel). Empty = <workspace>/browser-profile-en. */
+    public String browserProfileEnDir = "";
+
+    /** The Chrome profile YouTube uploads use: English videos go to the English channel's own profile. */
+    public Path youtubeProfile(boolean english) {
+        if (!english) return browserProfile();
+        return browserProfileEnDir == null || browserProfileEnDir.isBlank()
+                ? workspace().resolve("browser-profile-en")
+                : Path.of(browserProfileEnDir);
+    }
+
+    /**
+     * The YouTube / TikTok accounts posts go to. Empty = the built-in three, matching the profiles used before this
+     * list existed: YouTube Vietnamese and TikTok in the Flow profile, YouTube English in browser-profile-en.
+     */
+    public List<Channel> channels = new ArrayList<>();
+
+    static final String YT_VI = "youtube-vi", YT_EN = "youtube-en", TT_MAIN = "tiktok";
+
+    /** The channels in use: the saved list, or the built-in ones while none is saved. */
+
+    public List<Channel> channelList() {
+        if (channels != null && !channels.isEmpty()) return channels;
+        return List.of(new Channel(YT_VI, "youtube", youtubeChannel, "vi"),
+                new Channel(YT_EN, "youtube", youtubeChannelEn, "en"),
+                new Channel(TT_MAIN, "tiktok", "TikTok", "vi"));
+    }
+
+    /**
+     * Fills in the built-in channels when none is saved (so the list can be edited), gives new channels an id, and
+     * drops entries without a valid platform. Ids are unique and safe as a folder name.
+     */
+    public void normalizeChannels() {
+        List<Channel> in = channels == null || channels.isEmpty() ? channelList() : channels;
+        List<Channel> out = new ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Channel c : in) {
+            if (c == null || !Channel.PLATFORMS.contains(c.platform)) continue;
+            String id = c.id == null ? "" : c.id.toLowerCase().replaceAll("[^a-z0-9-]", "");
+            if (id.isEmpty() || !seen.add(id)) {
+                do {
+                    id = c.platform + "-" + Long.toString(java.util.concurrent.ThreadLocalRandom.current().nextLong(1L << 30, 1L << 40), 36);
+                } while (!seen.add(id));
+            }
+            c.id = id;
+            if (c.name == null) c.name = "";
+            c.name = c.name.trim();
+            if (!"en".equals(c.language)) c.language = "vi";
+            if (c.profileDir == null) c.profileDir = "";
+            out.add(c);
+        }
+        channels = out;
+    }
+
+    public Channel channel(String id) {
+        if (id == null) return null;
+        return channelList().stream().filter(c -> id.equals(c.id)).findFirst().orElse(null);
+    }
+
+    /**
+     * The channel a post goes to: the one picked (wantedId) if it is a channel of that platform, else the first one
+     * in the post's language, else the first one of the platform.
+     */
+    public Channel channelFor(String platform, String language, String wantedId) {
+        Channel w = channel(wantedId);
+        if (w != null && platform.equals(w.platform)) return w;
+        List<Channel> of = channelList().stream().filter(c -> platform.equals(c.platform)).toList();
+        if (of.isEmpty()) {
+            throw new IllegalStateException("Chưa có kênh " + ("youtube".equals(platform) ? "YouTube" : "TikTok")
+                    + " nào: thêm kênh trong Cài đặt → Đăng bài");
+        }
+        String lang = language == null ? "vi" : language;
+        return of.stream().filter(c -> lang.equals(c.language)).findFirst().orElse(of.get(0));
+    }
+
+    /** The channel's Chrome profile. The built-in ids keep the folders they used before; others get their own. */
+    public Path profile(Channel c) {
+        if (c.profileDir != null && !c.profileDir.isBlank()) return Path.of(c.profileDir);
+        return switch (c.id) {
+            case YT_VI, TT_MAIN -> browserProfile();
+            case YT_EN -> youtubeProfile(true);
+            default -> workspace().resolve("browser-profile-" + c.id);
+        };
     }
 
     public Path browserProfile() {

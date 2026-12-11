@@ -13,11 +13,22 @@ public class AgentController {
     private final AgentService agent;
     private final RenderService render;
     private final FlowApiService flowApi;
+    private final TranslateService translate;
 
-    public AgentController(AgentService agent, RenderService render, FlowApiService flowApi) {
+    public AgentController(AgentService agent, RenderService render, FlowApiService flowApi, TranslateService translate) {
+        this.translate = translate;
         this.agent = agent;
         this.render = render;
         this.flowApi = flowApi;
+    }
+
+    /**
+     * Makes an English copy of this project (same pictures, translated narration). The job log's last line is
+     * "NEW_PROJECT <id>".
+     */
+    @PostMapping("/translate")
+    public Job translate(@PathVariable String id) {
+        return translate.toEnglish(id);
     }
 
     /**
