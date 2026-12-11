@@ -45,15 +45,20 @@ public class VoiceLibrary {
         public Instant createdAt = Instant.now();
         /** Sample read with this voice (file name in the voices folder), sent back so the user can listen. */
         public String preview;
+        /** YouTube video it was cloned from, when it came from a link (start = second in that video). */
+        public String sourceUrl;
+        public String sourceTitle;
     }
 
     private final SettingsService settings;
     private final VieneuClient vieneu;
     private final FfmpegService ffmpeg;
+    private final YoutubeAudio youtube;
     private final ObjectMapper mapper = new ObjectMapper().findAndRegisterModules()
             .enable(SerializationFeature.INDENT_OUTPUT).disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
-    public VoiceLibrary(SettingsService settings, VieneuClient vieneu, FfmpegService ffmpeg) {
+    public VoiceLibrary(SettingsService settings, VieneuClient vieneu, FfmpegService ffmpeg, YoutubeAudio youtube) {
+        this.youtube = youtube;
         this.settings = settings;
         this.vieneu = vieneu;
         this.ffmpeg = ffmpeg;
@@ -179,6 +184,102 @@ public class VoiceLibrary {
         }
         ctx.log("✔ Đã lưu giọng \"" + n + "\" (" + fmt(got) + " giây mẫu)" + (v.preview == null ? "" : ", file nghe thử: " + v.preview));
         return v;
+    }
+
+    /**
+     * Clones a voice from a YouTube video: downloads a short piece of its sound from {@code start} (or from the
+     * beginning, then skips to the first speech), and clones {@code seconds} of it as {@link #cloneVoice} does.
+     */
+    public Voice cloneFromYoutube(String url, String name, Double start, Double seconds, String description,
+                                  JobContext ctx) throws Exception {
+        String n = cleanName(name);
+        double from = start == null ? 0 : Math.max(0, start);
+        YoutubeAudio.Clip clip = youtube.fetch(url, from, inbox(), ctx);
+        // The download already begins at the chosen second. With no second chosen, videos usually open with a jingle
+        // or music: look for the stretch that sounds most like speech instead of taking the first sound.
+        double len = seconds == null ? DEFAULT_SECONDS : Math.max(MIN_SECONDS, Math.min(MAX_SECONDS, seconds));
+        double at = 0;
+        if (start == null) {
+            Double found = findSpeech(clip.file(), len);
+            if (found != null) {
+                at = found;
+                ctx.log("  Đoạn giống giọng nói nhất bắt đầu ở giây " + fmt(at) + " của video");
+            }
+        }
+        Voice v = cloneVoice(clip.file().getFileName().toString(), n, start == null && at == 0 ? null : at, seconds, description, ctx);
+        v.sourceUrl = "https://www.youtube.com/watch?v=" + YoutubeAudio.videoId(url);
+        v.sourceTitle = clip.title();
+        v.start = from + at;
+        List<Voice> all = list();
+        all.removeIf(x -> x.name.equalsIgnoreCase(n));
+        all.add(v);
+        save(all);
+        return v;
+    }
+
+    /** Where speech starts in a recording (seconds), using {@link #speechStart}; null when it cannot be read. */
+    Double findSpeech(Path audio, double len) {
+        Path raw = null;
+        try {
+            raw = Files.createTempFile(dir(), "speech-", ".raw");
+            ffmpeg.runQuiet(List.of("-y", "-i", audio.toString(), "-ac", "1", "-ar", String.valueOf(SPEECH_RATE),
+                    "-f", "s16le", raw.toString()), dir());
+            byte[] b = Files.readAllBytes(raw);
+            short[] pcm = new short[b.length / 2];
+            for (int i = 0; i < pcm.length; i++) pcm[i] = (short) ((b[2 * i] & 0xff) | (b[2 * i + 1] << 8));
+            return speechStart(pcm, SPEECH_RATE, len);
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (raw != null) try { Files.deleteIfExists(raw); } catch (IOException ignored) { }
+        }
+    }
+
+    private static final int SPEECH_RATE = 8000;
+
+    /**
+     * The start (seconds, on a 0.25 s grid) of the {@code len}-second window that sounds most like one person
+     * talking: speech goes loud and soft with every syllable (a high spread of loudness), while a jingle, a steady
+     * music bed or a sound effect stays flat. A pause longer than 0.5 s inside the window costs a lot, so the window
+     * does not straddle the silence after an intro.
+     */
+    static double speechStart(short[] pcm, int rate, double len) {
+        int frame = Math.max(1, rate / 50); // 20 ms
+        int n = pcm.length / frame;
+        int w = (int) Math.round(len / 0.02);
+        if (n <= w) return 0;
+        double[] db = new double[n];
+        double max = 0;
+        for (int i = 0; i < n; i++) {
+            double sum = 0;
+            for (int k = i * frame; k < (i + 1) * frame; k++) sum += (double) pcm[k] * pcm[k];
+            db[i] = 20 * Math.log10(Math.sqrt(sum / frame) + 1);
+            max = Math.max(max, db[i]);
+        }
+        double quiet = max - 35;
+        double pause = max - 30; // quieter than this = no voice (a pause), even with room tone or a music bed under it
+        // silence counts as "quiet", not as a huge dip: otherwise a window half full of silence looks the liveliest
+        for (int i = 0; i < n; i++) db[i] = Math.max(db[i], quiet);
+        double best = Double.NEGATIVE_INFINITY;
+        int bestStart = 0;
+        for (int s = 0; s + w <= n; s += 12) { // 0.24 s steps
+            double mean = 0;
+            for (int i = s; i < s + w; i++) mean += db[i];
+            mean /= w;
+            double var = 0;
+            int run = 0, longest = 0;
+            for (int i = s; i < s + w; i++) {
+                var += (db[i] - mean) * (db[i] - mean);
+                run = db[i] <= pause ? run + 1 : 0;
+                longest = Math.max(longest, run);
+            }
+            int lead = 0;
+            while (lead < w && db[s + lead] <= pause) lead++;
+            // the clip must start on the voice, and a long pause inside it is wasted reference audio
+            double score = Math.sqrt(var / w) - 30 * Math.max(0, longest * 0.02 - 0.5) - 10 * lead * 0.02;
+            if (score > best) { best = score; bestStart = s; }
+        }
+        return bestStart * 0.02;
     }
 
     /** Forgets a saved voice (VieNeu keeps it in memory until it restarts). */
