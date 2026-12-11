@@ -77,6 +77,7 @@ const REMOTE_BLOCKED = [
   (m, p) => /^\/api\/projects\/[^/]+\/flow-ext$/.test(p),
   (m, p) => p === '/api/settings' && m !== 'GET',
   (m, p) => p.endsWith('/open-folder'),
+  (m, p) => /^\/api\/channels\/[^/]+\/login$/.test(p),
   (m, p) => p.startsWith('/api/tiktok/login') || p.startsWith('/api/tiktok/logout'),
   (m, p) => /^\/api\/projects\/[^/]+\/agent$/.test(p) && m !== 'GET',
 ]

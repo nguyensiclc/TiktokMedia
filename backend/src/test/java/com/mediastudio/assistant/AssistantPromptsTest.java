@@ -40,4 +40,17 @@ class AssistantPromptsTest {
         assertTrue(AssistantPrompts.SYSTEM.contains("VIDEO LỊCH SỬ NHIỀU PHẦN"));
         assertTrue(AssistantPrompts.SYSTEM.contains("part:k, parts:N, seriesPlan"));
     }
+
+    @Test
+    void oneSentenceGivesKindTopicAndChannel() {
+        String s = AssistantPrompts.SYSTEM;
+        assertTrue(s.contains("MỘT CÂU: LOẠI – CHỦ ĐỀ – KÊNH"));
+        assertTrue(s.contains("GET /api/channels"));
+        assertTrue(s.contains("POST /api/projects {name, kind, channelId?}"));
+        // each kind is posted its own way, on the chosen channel
+        assertTrue(s.contains("tiktok/studio-video"));
+        assertTrue(s.contains("Anh đã NÓI RÕ loại thì coi như đã xác nhận"));
+        // the plan still comes first
+        assertTrue(s.contains("KÊNH ĐĂNG: tên kênh"));
+    }
 }

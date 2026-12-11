@@ -115,6 +115,7 @@ public class LanAccessFilter extends OncePerRequestFilter {
                 || path.matches("/api/projects/[^/]+/flow-ext")
                 || (path.equals("/api/settings") && writes)
                 || path.endsWith("/open-folder")
+                || path.matches("/api/channels/[^/]+/login")
                 || path.startsWith("/api/tiktok/login") || path.startsWith("/api/tiktok/logout")
                 || (path.matches("/api/projects/[^/]+/agent") && writes)) {
             deny(res, 403, "Việc này chỉ làm được trên máy tính.");
