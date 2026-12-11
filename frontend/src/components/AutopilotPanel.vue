@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { api } from '../api'
 import { confirmNoDuplicates } from '../dupes'
 
@@ -33,6 +33,27 @@ const YT_VIEW = [
 ]
 const yt = computed(() => target.value === 'youtube')
 const ytLang = ref('vi') // narration language of YouTube videos: vi (VieNeu) or en (Kokoro)
+
+// Channel the posts go to. A YouTube channel decides the narration language; changing the language picks a
+// channel in it.
+const channels = ref([])
+const channelId = ref('')
+api.channels().then((c) => { channels.value = c; fixChannel() }).catch(() => {})
+const targetChannels = computed(() => channels.value.filter((c) => c.platform === (yt.value ? 'youtube' : 'tiktok')))
+function fixChannel() {
+  const list = targetChannels.value
+  const cur = list.find((c) => c.id === channelId.value)
+  const lang = yt.value ? ytLang.value : 'vi'
+  if (!cur || (yt.value && cur.language !== lang)) {
+    channelId.value = (list.find((c) => c.language === lang) || list[0])?.id || ''
+  }
+}
+function pickChannel(id) {
+  channelId.value = id
+  const c = targetChannels.value.find((x) => x.id === id)
+  if (yt.value && c) ytLang.value = c.language
+}
+watch([ytLang, target], fixChannel)
 const maxScenes = computed(() => (yt.value ? 200 : 34))
 const VIEW = [
   { id: 'SELF_ONLY', label: 'Chỉ mình tôi' },
@@ -82,6 +103,7 @@ async function add() {
       topics: topics.value, niche: niche.value, scenes: scenes.value, privacy: privacy.value, aiLabel: aiLabel.value, chibi: chibi.value,
       draft: !yt.value && draft.value, target: target.value, youtubeVisibility: ytVisibility.value,
       language: yt.value ? ytLang.value : 'vi',
+      channelId: channelId.value || null,
       startAt: noDraft && schedule.value && startAt.value ? new Date(startAt.value).toISOString() : '',
       intervalHours: interval.value,
     })
@@ -122,6 +144,12 @@ async function add() {
         <label :class="{ on: ytLang === 'en' }"><input v-model="ytLang" type="radio" name="add-lang" value="en" /> Tiếng Anh</label>
       </div>
       <span v-if="ytLang === 'en'" class="muted small">Chủ đề có thể gõ tiếng Việt: kịch bản vẫn viết bằng tiếng Anh.</span>
+    </div>
+    <div v-if="targetChannels.length > 1" class="opts">
+      <span class="muted small">Kênh</span>
+      <select :value="channelId" style="width:auto" aria-label="Kênh đăng" @change="pickChannel($event.target.value)">
+        <option v-for="c in targetChannels" :key="c.id" :value="c.id">{{ c.name || c.id }}{{ c.language === 'en' ? ' · tiếng Anh' : '' }}</option>
+      </select>
     </div>
     <textarea v-model="topics" rows="3" placeholder="VD:&#10;Ngô Quyền và trận Bạch Đằng năm 938&#10;Quang Trung đại phá quân Thanh năm 1789" />
     <div class="opts">

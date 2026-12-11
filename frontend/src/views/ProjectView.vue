@@ -268,6 +268,10 @@ async function onJob(job) {
   watch(job)
 }
 
+async function toEnglish() {
+  try { onJob(await api.translateProject(props.id)) } catch (e) { error.value = e.message }
+}
+
 function onCharacters(fresh) {
   error.value = ''
   project.value.characters = fresh.characters
@@ -486,6 +490,12 @@ onBeforeUnmount(() => {
                      @caption="run(() => api.tiktokCaption(id))" />
 
         <TiktokPublish :project="project" @job="onJob" @error="(m) => (error = m)" @changed="changed" />
+
+        <div v-if="project.language !== 'en' && project.lastRender && !project.slides" class="panel row">
+          <span class="grow"><b>Bản tiếng Anh</b> <span class="muted small">Chép nguyên hình và nhạc sang dự án mới, dịch lời đọc
+            sang tiếng Anh, rồi đọc bằng Kokoro. Đăng lên kênh tiếng Anh.</span></span>
+          <button :disabled="running.some((j) => j.type === 'translate')" @click="toEnglish">Dịch sang tiếng Anh</button>
+        </div>
 
         <YoutubePublish :project="project" :busy="running.some((j) => j.type.startsWith('youtube'))"
                         @job="onJob" @error="(m) => (error = m)" @changed="changed" @reload="load" />

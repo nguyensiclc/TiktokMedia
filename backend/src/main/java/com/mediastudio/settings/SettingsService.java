@@ -27,6 +27,7 @@ public class SettingsService {
     }
 
     public synchronized AppSettings update(AppSettings next) {
+        next.normalizeChannels();
         try {
             Files.createDirectories(file.getParent());
             mapper.writeValue(file.toFile(), next);
@@ -41,11 +42,15 @@ public class SettingsService {
     private AppSettings load() {
         try {
             if (Files.exists(file)) {
-                return mapper.readValue(file.toFile(), AppSettings.class);
+                AppSettings s = mapper.readValue(file.toFile(), AppSettings.class);
+                s.normalizeChannels();
+                return s;
             }
         } catch (IOException ignored) {
             // fall back to defaults on a corrupt file
         }
-        return new AppSettings();
+        AppSettings d = new AppSettings();
+        d.normalizeChannels();
+        return d;
     }
 }

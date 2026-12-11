@@ -13,6 +13,7 @@ import com.mediastudio.project.CharacterRef;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
 import com.mediastudio.project.Scene;
+import com.mediastudio.settings.Channel;
 import com.mediastudio.settings.SettingsService;
 import org.springframework.stereotype.Component;
 
@@ -89,7 +90,7 @@ public class YoutubeService {
                 script.append(i + 1).append(". [").append(timestamp(starts.get(i))).append("] ")
                         .append(s.narration == null ? "" : s.narration.trim()).append('\n');
             }
-            String ch = p.english() ? settings.get().youtubeChannelEn : settings.get().youtubeChannel;
+            String ch = channel(p).name;
             String channel = ch == null ? "" : ch.trim();
             claude.runWriting(metaPrompt(p, channel, script.toString(), timestamp(starts.get(starts.size() - 1))),
                     "You write YouTube titles and descriptions for a professional educational channel. Never ask questions.",
@@ -114,7 +115,7 @@ public class YoutubeService {
                 if (!tag.isEmpty()) hashtags.add(tag.startsWith("#") ? tag : "#" + tag);
             }
             String desc = description(j.path("intro").asText(""), lines, j.path("placesHeading").asText(""), places,
-                    j.path("note").asText(""), j.path("cta").asText(""), hashtags);
+                    j.path("note").asText(""), j.path("cta").asText(""), hashtags, p.english());
             String tags = joinTags(texts(j.path("tags")));
             JsonNode th = j.path("thumbnail");
             projects.mutate(projectId, pr -> {
@@ -232,10 +233,16 @@ public class YoutubeService {
 
     static String description(String intro, List<String> chapters, String placesHeading, List<String> places,
                               String note, String cta, List<String> hashtags) {
+        return description(intro, chapters, placesHeading, places, note, cta, hashtags, false);
+    }
+
+    static String description(String intro, List<String> chapters, String placesHeading, List<String> places,
+                              String note, String cta, List<String> hashtags, boolean english) {
         StringBuilder d = new StringBuilder(intro.trim());
-        if (!chapters.isEmpty()) d.append("\n\n⏱️ Nội dung:\n").append(String.join("\n", chapters));
+        if (!chapters.isEmpty()) d.append(english ? "\n\n⏱️ Chapters:\n" : "\n\n⏱️ Nội dung:\n").append(String.join("\n", chapters));
         if (!places.isEmpty()) {
-            d.append("\n\n").append(placesHeading.isBlank() ? "📍 Nhắc đến trong video:" : placesHeading.trim());
+            d.append("\n\n").append(!placesHeading.isBlank() ? placesHeading.trim()
+                    : english ? "📍 Mentioned in the video:" : "📍 Nhắc đến trong video:");
             for (String pl : places) d.append("\n• ").append(pl);
         }
         if (!note.isBlank()) d.append("\n\n").append(note.trim());
@@ -315,6 +322,29 @@ public class YoutubeService {
 
     // ------------------------------------------------------------------ YouTube Studio
 
+    /** The YouTube channel this project uploads to (picked, or the default one for its language). */
+    Channel channel(Project p) {
+        return settings.get().channelFor("youtube", p.language, p.youtubeChannelId);
+    }
+
+    /** Chrome profile signed in to that channel. */
+    Path profile(Project p) {
+        return settings.get().profile(channel(p));
+    }
+
+    /** Remembers the channel picked for this project's uploads (blank = keep the current choice). */
+    public void useChannel(String projectId, String channelId) {
+        if (channelId == null || channelId.isBlank()) return;
+        Channel c = settings.get().channel(channelId);
+        if (c == null || !c.youtube()) throw new IllegalArgumentException("Không có kênh YouTube này: " + channelId);
+        projects.mutate(projectId, pr -> pr.youtubeChannelId = c.id);
+    }
+
+    /** Label for logs: the channel's name, or its id. */
+    static String label(Channel c) {
+        return c.name == null || c.name.isBlank() ? c.id : c.name;
+    }
+
     /**
      * Uploads the last render through YouTube Studio in the browser.
      * @param visibility PRIVATE / UNLISTED / PUBLIC / SCHEDULE
@@ -342,7 +372,7 @@ public class YoutubeService {
         if (p.youtubeTitle == null || p.youtubeTitle.isBlank()) {
             throw new IllegalArgumentException("Chưa có tiêu đề YouTube: hãy bấm \"Claude viết tiêu đề & mô tả\" trước");
         }
-        if (AgentService.profileInUse(settings.get().browserProfile())) {
+        if (AgentService.profileInUse(profile(p))) {
             throw new IllegalStateException("Chrome đang mở với profile của app — hãy đóng Chrome rồi bấm lại");
         }
         String finalWhen = when;
@@ -354,12 +384,15 @@ public class YoutubeService {
             Path srt = projects.file(projectId, "output", pr0.lastRender.replaceAll("\\.mp4$", ".srt"));
             Path thumb = pr0.youtubeThumbnail == null ? null : projects.file(projectId, "output", pr0.youtubeThumbnail);
             if (thumb != null && !Files.exists(thumb)) thumb = null;
+            Channel chan = channel(pr0);
+            ctx.log("▶ Kênh: " + label(chan));
             ctx.log("▶ Mở YouTube Studio, tải " + pr0.lastRender + " lên, chế độ: " + VISIBILITY_LABEL.get(visibility)
                     + (finalWhen == null ? "" : " lúc " + finalWhen) + (thumb == null ? ", chưa có ảnh thu nhỏ" : "")
                     + (Files.exists(srt) ? ", có phụ đề .srt" : ""));
             Path out = dir.resolve(RESULT);
             Files.deleteIfExists(out);
-            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-youtube.json"), projects.folder(projectId, "downloads"));
+            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-youtube.json"), projects.folder(projectId, "downloads"),
+                    profile(pr0));
             claude.run(postPrompt(video.toAbsolutePath().toString(), thumb == null ? null : thumb.toAbsolutePath().toString(),
                             Files.exists(srt) ? srt.toAbsolutePath().toString() : null, pr0.youtubeTitle,
                             pr0.youtubeDescription == null ? "" : pr0.youtubeDescription,
@@ -381,12 +414,13 @@ public class YoutubeService {
                     post.file = pr0.lastRender;
                     post.url = url.startsWith("https://") ? url : null;
                     post.status = "UPLOADED";
+                    post.channel = label(chan);
                     post.message = msg;
                     projects.mutate(projectId, pr -> pr.youtubePosts.add(0, post));
                     ctx.log("✔ Đã tải lên YouTube" + (post.url == null ? "" : ": " + post.url) + ". " + msg);
                 }
-                case "NEED_LOGIN" -> throw new IOException("YouTube chưa đăng nhập trong profile Chrome của app: bấm"
-                        + " \"Mở Chrome để đăng nhập YouTube\", đăng nhập kênh rồi ĐÓNG Chrome");
+                case "NEED_LOGIN" -> throw new IOException("Kênh " + label(chan) + " chưa đăng nhập: bấm \"Đăng nhập\" ở kênh"
+                        + " đó (Cài đặt → Đăng bài hoặc ngay dưới nút Đăng), đăng nhập rồi ĐÓNG Chrome");
                 case "BLOCKED" -> throw new IOException("YouTube yêu cầu xác minh (captcha/bảo mật): hãy mở Chrome, tự xác minh rồi thử lại. " + msg);
                 default -> throw new IOException("Không đăng được: " + msg);
             }
@@ -404,7 +438,7 @@ public class YoutubeService {
         if (p.lastRender == null || !Files.exists(projects.file(projectId, "output", p.lastRender))) {
             throw new IllegalArgumentException("Chưa có video: hãy Xuất video trước");
         }
-        if (AgentService.profileInUse(settings.get().browserProfile())) {
+        if (AgentService.profileInUse(profile(p))) {
             throw new IllegalStateException("Chrome đang mở với profile của app — hãy đóng Chrome rồi bấm lại");
         }
         return jobs.start("youtube-auto", "Tự động đăng YouTube: " + VISIBILITY_LABEL.get(visibility), projectId, null,

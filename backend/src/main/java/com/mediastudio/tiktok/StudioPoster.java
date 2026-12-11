@@ -8,6 +8,7 @@ import com.mediastudio.job.Job;
 import com.mediastudio.job.JobService;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
+import com.mediastudio.settings.Channel;
 import com.mediastudio.settings.SettingsService;
 import org.springframework.stereotype.Component;
 
@@ -61,6 +62,28 @@ public class StudioPoster {
         return post(projectId, privacy, caption, null, aiLabel, draft, null);
     }
 
+    /** The TikTok channel this project posts to (picked, or the default one for its language). */
+    Channel channel(Project p) {
+        return settings.get().channelFor("tiktok", p.language, p.tiktokChannelId);
+    }
+
+    /** Chrome profile signed in to that channel. */
+    Path profile(Project p) {
+        return settings.get().profile(channel(p));
+    }
+
+    /** Remembers the channel picked for this project's TikTok posts (blank = keep the current choice). */
+    public void useChannel(String projectId, String channelId) {
+        if (channelId == null || channelId.isBlank()) return;
+        Channel c = settings.get().channel(channelId);
+        if (c == null || !"tiktok".equals(c.platform)) throw new IllegalArgumentException("Không có kênh TikTok này: " + channelId);
+        projects.mutate(projectId, pr -> pr.tiktokChannelId = c.id);
+    }
+
+    static String label(Channel c) {
+        return c.name == null || c.name.isBlank() ? c.id : c.name;
+    }
+
     /** What to search in TikTok's sound library when the user named no song: something that fits the niche. */
     static String defaultSound(String niche) {
         return switch (niche == null ? "" : niche) {
@@ -82,7 +105,7 @@ public class StudioPoster {
         String soundQuery = !wanted.isEmpty() ? wanted : draft ? "" : defaultSound(p.niche);
         if (!PRIVACY.containsKey(privacy)) throw new IllegalArgumentException("Hãy chọn ai được xem bài đăng");
         if (p.slideFiles == null || p.slideFiles.isEmpty()) throw new IllegalArgumentException("Chưa có ảnh lướt — hãy Xuất danh sách ảnh trước");
-        if (AgentService.profileInUse(settings.get().browserProfile())) {
+        if (AgentService.profileInUse(profile(p))) {
             throw new IllegalStateException("Chrome đang mở với profile Flow/TikTok — hãy đóng Chrome rồi bấm lại");
         }
         String text = caption != null ? caption.trim() : (p.tiktokCaption == null ? "" : p.tiktokCaption.trim());
@@ -104,12 +127,13 @@ public class StudioPoster {
                         + (paths.size() - MAX_PHOTOS) + " ảnh cuối)");
                 paths = paths.subList(0, MAX_PHOTOS);
             }
+            ctx.log("▶ Kênh TikTok: " + label(channel(p)));
             ctx.log("▶ Mở TikTok Studio, tải " + paths.size() + " ảnh, chế độ xem: " + PRIVACY.get(privacy) + (draft ? ", lưu nháp" : "")
                     + (soundQuery.isEmpty() ? "" : ", nhạc: " + soundQuery));
             Path out = dir.resolve(RESULT);
             Files.deleteIfExists(out);
             Path downloads = projects.folder(projectId, "downloads");
-            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-tiktok.json"), downloads);
+            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-tiktok.json"), downloads, profile(p));
             String steps = prompt(paths, finalTitle, finalText, PRIVACY.get(privacy), aiLabel, soundQuery);
             claude.run(draft ? draftPrompt(steps) : steps,
                     "You operate TikTok Studio in a browser for the account owner, who asked for this post and approved"
@@ -126,6 +150,7 @@ public class StudioPoster {
                     post.file = p.slidesZip != null ? p.slidesZip : paths.size() + " ảnh";
                     post.privacy = privacy;
                     post.status = "POSTED_VIA_STUDIO";
+                    post.channel = label(channel(p));
                     projects.mutate(projectId, pr -> pr.tiktokPosts.add(0, post));
                     ctx.log("✔ Đã đăng " + paths.size() + " ảnh lên TikTok Studio. " + msg);
                 }
@@ -135,10 +160,11 @@ public class StudioPoster {
                     post.file = p.slidesZip != null ? p.slidesZip : paths.size() + " ảnh";
                     post.privacy = privacy;
                     post.status = "DRAFT_VIA_STUDIO";
+                    post.channel = label(channel(p));
                     projects.mutate(projectId, pr -> pr.tiktokPosts.add(0, post));
                     ctx.log("✔ Đã lưu " + paths.size() + " ảnh vào bản nháp TikTok Studio (chưa đăng). " + msg);
                 }
-                case "NEED_LOGIN" -> throw new IOException("TikTok chưa đăng nhập trong profile Chrome này: bấm \"Mở Chrome để đăng nhập TikTok\", đăng nhập rồi đóng Chrome");
+                case "NEED_LOGIN" -> throw new IOException("Kênh TikTok " + label(channel(p)) + " chưa đăng nhập: bấm \"Đăng nhập\" ở kênh đó, đăng nhập rồi đóng Chrome");
                 case "BLOCKED" -> throw new IOException("TikTok yêu cầu xác minh (captcha/bảo mật): hãy mở Chrome, tự xác minh rồi thử lại. " + msg);
                 default -> throw new IOException("Không đăng được: " + msg);
             }
@@ -178,7 +204,7 @@ public class StudioPoster {
     public Job findSounds(String projectId, String query) {
         Project p = projects.get(projectId);
         if (p.slideFiles == null || p.slideFiles.isEmpty()) throw new IllegalArgumentException("Chưa có ảnh lướt — hãy Xuất danh sách ảnh trước");
-        if (AgentService.profileInUse(settings.get().browserProfile())) {
+        if (AgentService.profileInUse(profile(p))) {
             throw new IllegalStateException("Chrome đang mở với profile Flow/TikTok — hãy đóng Chrome rồi bấm lại");
         }
         String q = query == null || query.isBlank() ? defaultSound(p.niche) : query.replace('\n', ' ').trim();
@@ -189,7 +215,7 @@ public class StudioPoster {
             ctx.log("▶ Mở TikTok Studio, tìm nhạc \"" + q + "\" (không đăng bài)");
             Path out = dir.resolve(SOUNDS_RESULT);
             Files.deleteIfExists(out);
-            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-tiktok.json"), projects.folder(projectId, "downloads"));
+            Path cfg = mcp.writePlaywright(dir.resolve(".mcp-tiktok.json"), projects.folder(projectId, "downloads"), profile(p));
             claude.run(soundsPrompt(photo.toAbsolutePath().toString(), q),
                     "You operate TikTok Studio in a browser for the account owner, who wants to listen to sound choices"
                             + " before posting. Work autonomously; never ask questions. Never post, never save a draft."

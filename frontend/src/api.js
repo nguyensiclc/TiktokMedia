@@ -110,7 +110,10 @@ export const api = {
   youtubeReletter: (id) => api.post(`/api/projects/${id}/youtube/reletter`),
   youtubePost: (id, body) => api.post(`/api/projects/${id}/youtube/post`, body),
   youtubeAuto: (id, body) => api.post(`/api/projects/${id}/youtube/auto`, body),
-  youtubeLogin: () => api.post('/api/system/youtube-login'),
+  youtubeLogin: (lang) => api.post('/api/system/youtube-login' + (lang === 'en' ? '?lang=en' : '')),
+  translateProject: (id) => api.post(`/api/projects/${id}/translate`),
+  channels: () => api.get('/api/channels'),
+  channelLogin: (id) => api.post(`/api/channels/${encodeURIComponent(id)}/login`),
 
   clearMedia:(id, sceneId, kind) => api.del(`/api/projects/${id}/scenes/${sceneId}/media?kind=${kind}`),
 

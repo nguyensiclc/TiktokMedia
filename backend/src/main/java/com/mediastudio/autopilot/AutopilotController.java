@@ -4,6 +4,8 @@ import com.mediastudio.job.Job;
 import com.mediastudio.job.JobService;
 import com.mediastudio.project.Project;
 import com.mediastudio.project.ProjectService;
+import com.mediastudio.settings.Channel;
+import com.mediastudio.settings.SettingsService;
 import com.mediastudio.tiktok.StudioPoster;
 import com.mediastudio.youtube.YoutubeService;
 import org.springframework.web.bind.annotation.*;
@@ -19,8 +21,10 @@ public class AutopilotController {
     private final PublishQueue queue;
     private final ProjectService projects;
     private final JobService jobs;
+    private final SettingsService settings;
 
-    public AutopilotController(PublishQueue queue, ProjectService projects, JobService jobs) {
+    public AutopilotController(PublishQueue queue, ProjectService projects, JobService jobs, SettingsService settings) {
+        this.settings = settings;
         this.queue = queue;
         this.projects = projects;
         this.jobs = jobs;
@@ -46,7 +50,14 @@ public class AutopilotController {
         boolean yt = "youtube".equals(target);
         String visibility = String.valueOf(body.getOrDefault("youtubeVisibility", "PRIVATE"));
         // English videos are YouTube videos (TikTok posts stay Vietnamese)
-        String language = yt && body.get("language") != null ? String.valueOf(body.get("language")) : "vi";
+        // channelId: the channel these posts go to (else the default one for the language); a YouTube channel's
+        // language decides the videos' language
+        Channel chan = blank(body.get("channelId")) ? null : settings.get().channel(String.valueOf(body.get("channelId")));
+        if (!blank(body.get("channelId")) && (chan == null || !chan.platform.equals(yt ? "youtube" : "tiktok"))) {
+            throw new IllegalArgumentException("Kênh đã chọn không phải kênh " + (yt ? "YouTube" : "TikTok"));
+        }
+        String language = yt && chan != null ? chan.language
+                : yt && body.get("language") != null ? String.valueOf(body.get("language")) : "vi";
         new Project().applyLanguage(language);
         if (yt && (!YoutubeService.VISIBILITY.contains(visibility) || "SCHEDULE".equals(visibility))) {
             throw new IllegalArgumentException("Chế độ YouTube không hợp lệ");
@@ -87,6 +98,10 @@ public class AutopilotController {
                 } else {
                     pr.slides = true; // the posts list publishes swipe photos: 34 scenes at most
                     pr.scriptMode = true; // words on the pictures, no voice
+                }
+                if (chan != null) {
+                    if (yt) pr.youtubeChannelId = chan.id;
+                    else pr.tiktokChannelId = chan.id;
                 }
                 pr.queueScenes = sc;
                 pr.queueChibi = chibi;

@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { api, fileUrl } from '../api'
+import ChannelPicker from './ChannelPicker.vue'
 
 const props = defineProps({ project: Object, busy: Boolean })
 const emit = defineEmits(['job', 'error', 'changed', 'reload'])
@@ -9,7 +10,7 @@ const visibility = ref('PRIVATE')
 const scheduleAt = ref(nextEvening())
 const endScreen = ref(true)
 const confirmPublic = ref(false)
-const loginHint = ref('')
+const channelId = ref(props.project.youtubeChannelId || null)
 
 const VIS = [
   { v: 'PRIVATE', label: 'Riêng tư', hint: 'Chỉ bạn xem. Nên chọn khi đăng thử để kiểm tra lại.' },
@@ -46,15 +47,12 @@ async function reletter() {
   } catch (e) { emit('error', e.message) }
 }
 
-async function login() {
-  try { loginHint.value = (await api.youtubeLogin()).hint } catch (e) { emit('error', e.message) }
-}
-
 function post() {
   call(() => api.youtubePost(props.project.id, {
     visibility: visibility.value,
     scheduleAt: visibility.value === 'SCHEDULE' ? scheduleAt.value : null,
-    endScreen: endScreen.value
+    endScreen: endScreen.value,
+    channelId: channelId.value
   }))
   confirmPublic.value = false
 }
@@ -65,7 +63,8 @@ async function postAuto() {
     emit('job', await api.youtubeAuto(props.project.id, {
       visibility: visibility.value,
       scheduleAt: visibility.value === 'SCHEDULE' ? scheduleAt.value : null,
-      endScreen: endScreen.value
+      endScreen: endScreen.value,
+      channelId: channelId.value
     }))
   } catch (e) { emit('error', e.message) }
   confirmPublic.value = false
@@ -115,6 +114,7 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
     <img v-if="thumbUrl" :src="thumbUrl" class="thumb" alt="Ảnh thu nhỏ YouTube" />
 
     <hr />
+    <ChannelPicker v-model="channelId" platform="youtube" :language="project.language" />
     <label>Chế độ hiển thị</label>
     <div class="vis">
       <label v-for="o in VIS" :key="o.v" class="row chk"><input v-model="visibility" type="radio" :value="o.v" /> {{ o.label }}</label>
@@ -126,7 +126,7 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
       Tôi xác nhận {{ visibility === 'PUBLIC' ? 'công khai video ngay' : 'lên lịch công khai lúc ' + scheduleAt }}</label>
     <div class="muted small">
       App mở YouTube Studio bằng Chrome riêng của app, tải video + phụ đề .srt + ảnh thu nhỏ lên và điền: không dành cho trẻ em,
-      không quảng cáo trả phí, không dùng nội dung AI giống thật, danh mục Giáo dục, tiếng Việt. Hãy đóng Chrome của app trước khi bấm.
+      không quảng cáo trả phí, không dùng nội dung AI giống thật, danh mục Giáo dục, {{ project.language === 'en' ? 'tiếng Anh' : 'tiếng Việt' }}. Hãy thoát Chrome của kênh trước khi bấm.
     </div>
     <div v-if="!project.lastRender" class="err small">Chưa có video. Hãy Render trước.</div>
     <button class="primary wide" :disabled="busy || !autoReady" @click="postAuto"
@@ -134,16 +134,12 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
       <Icon name="sparkles" /> Tự động: viết mô tả, vẽ ảnh thu nhỏ rồi đăng
     </button>
     <button class="wide" :disabled="busy || !ready" @click="post"><Icon name="send" /> Chỉ đăng (dùng tiêu đề & ảnh ở trên)</button>
-    <div class="row" style="margin-top:6px">
-      <button class="small" @click="login">Mở Chrome để đăng nhập YouTube</button>
-    </div>
-    <div v-if="loginHint" class="muted small">{{ loginHint }}</div>
 
     <div v-if="project.youtubePosts?.length" class="history">
       <div class="muted small" style="margin:10px 0 4px">Lịch sử đăng</div>
       <div v-for="(p, i) in project.youtubePosts" :key="i" class="row post">
         <span class="ok">●</span>
-        <span class="grow small">{{ VIS_LABEL[p.visibility] || p.visibility }}<template v-if="p.scheduledAt"> {{ p.scheduledAt }}</template> · {{ p.file }}
+        <span class="grow small"><template v-if="p.channel">{{ p.channel }} · </template>{{ VIS_LABEL[p.visibility] || p.visibility }}<template v-if="p.scheduledAt"> {{ p.scheduledAt }}</template> · {{ p.file }}
           <template v-if="p.message"> — {{ p.message }}</template></span>
         <a v-if="p.url" :href="p.url" target="_blank" class="small">{{ p.url }}</a>
       </div>

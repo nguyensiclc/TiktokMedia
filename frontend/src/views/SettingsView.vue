@@ -171,10 +171,46 @@ async function saveTg() {
 }
 onMounted(loadTg)
 
+// --- Channels: each YouTube / TikTok account has its own Chrome profile ---
+const chanStatus = ref({})
+async function loadChannels() {
+  try {
+    chanStatus.value = Object.fromEntries((await api.channels()).map((c) => [c.id, c]))
+  } catch { chanStatus.value = {} }
+}
+function addChannel(platform) {
+  s.value.channels.push({ id: '', platform, name: '', language: 'vi', profileDir: '' })
+}
+async function removeChannel(i) {
+  const c = s.value.channels[i]
+  const same = s.value.channels.filter((x) => x.platform === c.platform).length
+  if (same <= 1) { error.value = 'Cần giữ ít nhất một kênh ' + (c.platform === 'youtube' ? 'YouTube' : 'TikTok'); return }
+  if (!(await ask({ title: `Xoá kênh ${c.name || c.id}?`, message: 'Bài đã chọn kênh này sẽ chuyển sang kênh mặc định cùng ngôn ngữ. Phiên đăng nhập trong profile Chrome vẫn được giữ trên máy.', confirmLabel: 'Xoá kênh', danger: true, icon: 'alert' }))) return
+  s.value.channels.splice(i, 1)
+  await save()
+}
+async function channelLogin(i) {
+  error.value = ''
+  try {
+    await save() // a new channel gets its id when saved (the list keeps its order)
+    const r = await api.channelLogin(s.value.channels[i].id)
+    msg.value = r.hint
+  } catch (e) { error.value = e.message }
+}
+function chanState(c) {
+  const st = chanStatus.value[c.id]
+  if (!c.id || !st) return { cls: '', text: 'Chưa lưu' }
+  if (st.chromeOpen) return { cls: 'warn', text: 'Chrome đang mở' }
+  if (st.signedIn === true) return { cls: 'ok', text: 'Đã đăng nhập' }
+  if (st.signedIn === false) return { cls: 'err', text: 'Chưa đăng nhập' }
+  return { cls: '', text: 'Không rõ' }
+}
+
 async function save() {
   error.value = ''
   try {
     s.value = await api.saveSettings(s.value)
+    loadChannels()
     msg.value = 'Đã lưu cài đặt'
     setTimeout(() => (msg.value = ''), 2000)
     loadProfiles()
@@ -209,6 +245,7 @@ onMounted(() => {
   load()
   loadFlow()
   loadTiktok()
+  loadChannels()
   flowTimer = setInterval(loadFlow, 3000)
 })
 </script>
@@ -274,8 +311,6 @@ onMounted(() => {
             <select v-model="s.playwrightBrowser"><option>chrome</option><option>msedge</option><option>chromium</option></select>
           </div>
           <div class="field"><label>Thư mục profile trình duyệt (trống = workspace/browser-profile)</label><input v-model="s.browserProfileDir" /></div>
-          <div class="field"><label>Tên kênh YouTube (dùng khi viết tiêu đề, mô tả, hashtag)</label><input v-model="s.youtubeChannel" placeholder="VD Xuyên Không Cùng Que" /></div>
-          <div class="field"><label>Tên kênh YouTube cho video tiếng Anh (trống = không nhắc tên kênh)</label><input v-model="s.youtubeChannelEn" placeholder="VD Stickman Explains" /></div>
           <div class="field"><label>Đường dẫn chrome.exe (trống = tự tìm)</label><input v-model="s.chromePath" /></div>
           <div v-if="flow" class="status">
             <div>
@@ -302,8 +337,33 @@ onMounted(() => {
     </div>
 
     <div v-show="tab === 'publish'" class="panel">
+      <h2>Kênh đăng bài</h2>
+      <p class="muted small">
+        Mỗi kênh YouTube / TikTok có một Chrome riêng, đăng nhập một lần. Khi đăng, chọn kênh ngay dưới nút Đăng; mặc định là
+        kênh đầu tiên cùng ngôn ngữ với dự án. Tên kênh YouTube được dùng khi viết tiêu đề, mô tả, hashtag.
+      </p>
+      <div v-if="s.channels" class="chans">
+        <div v-for="(c, i) in s.channels" :key="c.id || 'new' + i" class="chan">
+          <span class="badge">{{ c.platform === 'youtube' ? 'YouTube' : 'TikTok' }}</span>
+          <input v-model="c.name" class="cname" aria-label="Tên kênh" :placeholder="c.platform === 'youtube' ? 'Tên kênh, VD Xuyên Không Cùng Que' : 'Tên kênh, VD @que.lichsu'" />
+          <select v-model="c.language" aria-label="Ngôn ngữ" style="width:auto"><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select>
+          <span class="small nowrap" :title="chanStatus[c.id]?.profile"><span :class="chanState(c).cls">●</span> {{ chanState(c).text }}<span v-if="chanStatus[c.id]?.sharedWithFlow" class="muted"> · chung Chrome với Flow</span></span>
+          <span class="grow" />
+          <button class="small" @click="channelLogin(i)"><Icon name="key" /> Đăng nhập</button>
+          <button class="small danger" title="Xoá kênh" aria-label="Xoá kênh" @click="removeChannel(i)">✕</button>
+        </div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="small" @click="addChannel('youtube')"><Icon name="plus" /> Thêm kênh YouTube</button>
+        <button class="small" @click="addChannel('tiktok')"><Icon name="plus" /> Thêm kênh TikTok</button>
+        <button class="small" @click="loadChannels">↻ Cập nhật trạng thái</button>
+        <span class="grow" />
+        <button class="primary small" @click="save">Lưu kênh</button>
+      </div>
+      <p class="muted small">Sau khi đăng nhập trong cửa sổ Chrome vừa mở, hãy THOÁT Chrome đó (Cmd+Q) để app dùng được profile.</p>
+      <hr />
       <div class="row">
-        <h2 class="grow">TikTok</h2>
+        <h2 class="grow">TikTok (API chính thức, đăng video)</h2>
         <span v-if="tt?.connected" class="badge ok-badge">● Đã kết nối</span>
         <span v-else class="badge">Chưa kết nối</span>
       </div>
@@ -561,5 +621,10 @@ onMounted(() => {
 .setup { margin: 8px 0 12px; }
 .setup summary { cursor: pointer; color: var(--accent-2); }
 .steps { line-height: 1.8; padding-left: 18px; }
+.chans { display: grid; gap: 6px; }
+.chan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel-2); border-radius: 10px; }
+.chan input, .chan select { margin: 0; }
+.chan .cname { flex: 1 1 200px; min-width: 160px; width: auto; }
+.nowrap { white-space: nowrap; }
 code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 </style>

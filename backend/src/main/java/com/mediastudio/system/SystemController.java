@@ -153,10 +153,11 @@ public class SystemController {
                 "hint", "Đăng nhập TikTok trong cửa sổ Chrome này, rồi ĐÓNG Chrome trước khi bấm Đăng.");
     }
 
+    /** ?lang=en opens the English channel's own profile (English videos are uploaded from it). */
     @PostMapping("/system/youtube-login")
-    public Map<String, Object> youtubeLogin() throws IOException {
+    public Map<String, Object> youtubeLogin(@RequestParam(required = false) String lang) throws IOException {
         AppSettings s = settings.get();
-        Path profile = s.browserProfile();
+        Path profile = s.youtubeProfile("en".equals(lang));
         Files.createDirectories(profile);
         String chrome = findChrome(s);
         if (chrome == null) throw new IllegalStateException("Không tìm thấy chrome.exe — điền đường dẫn trong Cài đặt");
@@ -177,7 +178,7 @@ public class SystemController {
         return cmd;
     }
 
-    private static String findChrome(AppSettings s) {
+    static String findChrome(AppSettings s) {
         if (s.chromePath != null && !s.chromePath.isBlank()) return s.chromePath;
         List<String> candidates = new ArrayList<>();
         for (String env : List.of("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")) {
