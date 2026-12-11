@@ -1,10 +1,29 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '../api'
 import { ask } from '../confirm'
 import JobLog from '../components/JobLog.vue'
 import VoicePicker from '../components/VoicePicker.vue'
 import SfxLibrary from '../components/SfxLibrary.vue'
+import CustomVoices from '../components/CustomVoices.vue'
+import { useRoute, useRouter } from 'vue-router'
+
+// Settings are split into sections; the open one is kept in the address (#/settings?tab=audio).
+const TABS = [
+  { id: 'general', label: 'Chung', icon: 'sliders' },
+  { id: 'audio', label: 'Âm thanh', icon: 'mic' },
+  { id: 'images', label: 'Tạo ảnh', icon: 'image' },
+  { id: 'publish', label: 'Đăng bài', icon: 'send' },
+  { id: 'telegram', label: 'Telegram', icon: 'chat' },
+  { id: 'sync', label: 'Đồng bộ', icon: 'link' },
+  { id: 'phone', label: 'Điện thoại', icon: 'phone' }
+]
+const route = useRoute()
+const router = useRouter()
+const tab = computed(() => (TABS.some((t) => t.id === route.query.tab) ? route.query.tab : 'general'))
+function go(id) {
+  router.replace({ query: { ...route.query, tab: id } })
+}
 
 const flow = ref(null)
 const checkJob = ref(null)
@@ -197,8 +216,13 @@ onMounted(() => {
   <div v-if="error" class="error-bar">{{ error }}</div>
   <div v-if="msg" class="panel ok" style="margin-bottom:12px">{{ msg }}</div>
 
-  <div v-if="s" class="wrap">
-    <div class="panel">
+  <div v-if="s" class="layout">
+  <nav class="tabs" aria-label="Các mục cài đặt">
+    <button v-for="t in TABS" :key="t.id" :class="{ active: tab === t.id }" :aria-current="tab === t.id ? 'page' : undefined"
+            @click="go(t.id)"><Icon :name="t.icon" /> {{ t.label }}</button>
+  </nav>
+  <div class="wrap">
+    <div v-show="tab === 'general'" class="panel">
       <div class="row"><h2 class="grow">Kiểm tra môi trường</h2><button :disabled="checking" @click="runCheck">↻ Kiểm tra</button></div>
       <div v-for="c in checks" :key="c.name" class="row check">
         <span :class="c.ok ? 'ok' : 'err'">{{ c.ok ? '●' : '●' }}</span>
@@ -207,7 +231,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'images'" class="panel">
       <h3><Icon name="flow" />Tạo ảnh bằng Google Flow</h3>
       <p class="hint">Mỗi câu lệnh đã chứa đủ mô tả phong cách và nhân vật giống hệt nhau ở mọi cảnh, nên các cảnh vẫn khớp nhau.</p>
       <div class="field"><label for="flow-engine">Cách tạo</label>
@@ -236,7 +260,7 @@ onMounted(() => {
       </template>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'images'" class="panel">
       <h2>Kết nối MCP qua Claude CLI</h2>
       <p class="muted">Mỗi tác vụ chạy <code>claude -p --mcp-config …</code> với các server dưới đây. Cần đăng nhập 1 lần cho mỗi dịch vụ.</p>
       <div class="grid2">
@@ -274,7 +298,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'publish'" class="panel">
       <div class="row">
         <h2 class="grow">TikTok</h2>
         <span v-if="tt?.connected" class="badge ok-badge">● Đã kết nối</span>
@@ -331,7 +355,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'audio'" class="panel">
       <h2>Giọng đọc (VieNeu-TTS)</h2>
       <div class="field speed">
         <label>
@@ -369,7 +393,7 @@ onMounted(() => {
       <div v-if="vieneuJob" style="margin-top:10px"><JobLog :job-id="vieneuJob" @done="loadProfiles" /></div>
       <div class="field" style="margin-top:14px">
         <div class="row">
-          <label class="grow" style="margin:0">Giọng đọc mặc định (có cả giọng clone gửi qua Telegram): nghe thử và chọn</label>
+          <label class="grow" style="margin:0">Giọng đọc mặc định (có cả giọng clone ở dưới): nghe thử và chọn</label>
           <button class="small" @click="loadProfiles">↻ Tải lại danh sách</button>
         </div>
         <div v-if="profileError" class="muted small" style="margin:6px 0">
@@ -381,9 +405,11 @@ onMounted(() => {
       </div>
     </div>
 
-    <SfxLibrary />
+    <CustomVoices v-show="tab === 'audio'" @changed="loadProfiles" />
 
-    <div class="panel">
+    <SfxLibrary v-show="tab === 'audio'" />
+
+    <div v-show="tab === 'general'" class="panel">
       <h2>Công cụ & thư mục</h2>
       <div class="grid2">
         <div class="field"><label>Workspace</label><input v-model="s.workspaceDir" /></div>
@@ -417,7 +443,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'telegram'" class="panel">
       <h3><Icon name="send" />Điều khiển qua Telegram</h3>
       <p class="muted small" style="margin-top:0">
         Nhắn cho bot Telegram như nhắn với Trợ lý chat: bot làm video, báo tiến độ và gửi video / bộ ảnh về Telegram.
@@ -439,7 +465,7 @@ onMounted(() => {
       </div>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'sync'" class="panel">
       <h3><Icon name="link" />Đồng bộ danh sách giữa các máy</h3>
       <p class="muted small" style="margin-top:0">
         Mỗi máy vẫn tự làm và tự đăng bài. Các máy chỉ chia sẻ <strong>tên bài và trạng thái</strong> (không có hình) qua một
@@ -473,7 +499,7 @@ onMounted(() => {
       <p v-else-if="!s.syncDbUrl" class="muted small" style="margin:0">Đang tắt.</p>
     </div>
 
-    <div class="panel">
+    <div v-show="tab === 'phone'" class="panel">
       <h3><Icon name="phone" />Dùng trên điện thoại (cùng Wi-Fi)</h3>
       <label class="row chk"><input v-model="s.lanAccess" type="checkbox" @change="toggleLan" /> Cho phép điện thoại trong mạng Wi-Fi nhà mở app này</label>
       <template v-if="s.lanAccess && lan.enabled">
@@ -495,10 +521,20 @@ onMounted(() => {
 
     <div class="row" style="justify-content:flex-end"><button class="primary" @click="save">Lưu cài đặt</button></div>
   </div>
+  </div>
 </template>
 
 <style scoped>
-.wrap { display: flex; flex-direction: column; gap: 12px; max-width: 1000px; }
+.layout { display: flex; gap: 16px; align-items: flex-start; }
+.tabs { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; width: 180px; flex-shrink: 0; }
+.tabs button { justify-content: flex-start; text-align: left; background: transparent; border-color: transparent; gap: 8px; }
+.tabs button:hover { background: var(--panel-2); }
+.tabs button.active { background: var(--panel-2); border-color: var(--border); color: var(--accent-2); font-weight: 600; }
+.wrap { display: flex; flex-direction: column; gap: 12px; max-width: 1000px; flex: 1; min-width: 0; }
+@media (max-width: 760px) {
+  .layout { flex-direction: column; }
+  .tabs { position: static; flex-direction: row; flex-wrap: wrap; width: auto; }
+}
 .check { padding: 4px 0; border-bottom: 1px solid var(--border); }
 .box { background: var(--panel-2); border-radius: 10px; padding: 12px; }
 .chk { gap: 6px; color: var(--text); font-size: 14px; margin-bottom: 10px; }
