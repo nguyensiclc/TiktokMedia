@@ -24,7 +24,8 @@ export const api = {
 
   projects: () => api.get('/api/projects'),
   project: (id) => api.get(`/api/projects/${id}`),
-  createProject: (name, aspect, kind) => api.post('/api/projects', { name, aspect, kind }),
+  createProject: (name, aspect, kind, language) => api.post('/api/projects', { name, aspect, kind, language }),
+  kokoroVoices: () => api.get('/api/voice/kokoro/voices'),
   saveProject: (p) => api.put(`/api/projects/${p.id}`, p),
   deleteProject: (id) => api.del(`/api/projects/${id}`),
 

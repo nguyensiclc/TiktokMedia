@@ -32,9 +32,11 @@ public class VoiceController {
     private final JobService jobs;
     private final FfmpegService ffmpeg;
     private final SettingsService settings;
+    private final KokoroService kokoro;
 
     public VoiceController(VieneuClient vieneu, ProjectService projects, JobService jobs,
-                           FfmpegService ffmpeg, SettingsService settings) {
+                           FfmpegService ffmpeg, SettingsService settings, KokoroService kokoro) {
+        this.kokoro = kokoro;
         this.vieneu = vieneu;
         this.projects = projects;
         this.jobs = jobs;
@@ -47,6 +49,12 @@ public class VoiceController {
     public JsonNode profiles() throws Exception {
         if (!vieneu.reachable()) throw new IllegalStateException("VieNeu server chưa chạy — bấm \"Khởi động VieNeu\"");
         return vieneu.voices();
+    }
+
+    /** English voices (Kokoro) for English projects. */
+    @GetMapping("/voice/kokoro/voices")
+    public List<KokoroService.Voice> kokoroVoices() {
+        return KokoroService.VOICES;
     }
 
     /** Starts the VieNeu server (and loads the model) as a job, so the UI can show progress. */
@@ -63,6 +71,8 @@ public class VoiceController {
 
     private static final String DEFAULT_PREVIEW =
             "Ngày xửa ngày xưa, ở một làng quê yên bình, có một cậu bé rất ham chơi. Xin chào, đây là giọng đọc thử.";
+    private static final String DEFAULT_PREVIEW_EN =
+            "Long ago, in a quiet village, people had no fridges. So how did they keep their food fresh? Let's find out.";
 
     /**
      * Speaks a short sample with the given VieNeu voice and returns WAV.
@@ -72,12 +82,14 @@ public class VoiceController {
     @GetMapping("/voice/preview")
     public ResponseEntity<byte[]> preview(@RequestParam(required = false) String voice,
                                           @RequestParam(required = false) String text,
-                                          @RequestParam(required = false) Double speed) throws Exception {
+                                          @RequestParam(required = false) Double speed,
+                                          @RequestParam(required = false) String engine) throws Exception {
         AppSettings s = settings.get();
-        String sample = !blank(text) ? text.trim() : DEFAULT_PREVIEW;
+        boolean en = "kokoro".equals(engine) || KokoroService.isVoice(voice);
+        String sample = !blank(text) ? text.trim() : en ? DEFAULT_PREVIEW_EN : DEFAULT_PREVIEW;
         if (sample.length() > 400) sample = sample.substring(0, 400);
 
-        String key = "vieneu|" + (voice == null ? "" : voice) + "|" + sample;
+        String key = (en ? "kokoro|" : "vieneu|") + (voice == null ? "" : voice) + "|" + sample;
         Path dir = s.workspace().resolve("voice-previews");
         Files.createDirectories(dir);
         Path f = dir.resolve(sha1(key) + ".wav");
@@ -89,6 +101,11 @@ public class VoiceController {
             public void onCancel(Runnable action) { }
             public boolean cancelled() { return false; }
         };
+        if (!Files.exists(f) && en) {
+            Path tmp = dir.resolve(f.getFileName() + ".tmp.wav");
+            kokoro.speak(List.of(new KokoroService.Line(sample, voice, 1.0, tmp)), quiet);
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+        }
         if (!Files.exists(f)) {
             byte[] wav = vieneu.speak(SpokenNumbers.vietnamese(sample), voice, quiet);
             Path tmp = dir.resolve(f.getFileName() + ".tmp");
@@ -121,6 +138,7 @@ public class VoiceController {
     public Job generate(@PathVariable String id, @RequestBody Map<String, String> body) {
         AppSettings s = settings.get();
         Project p = projects.get(id);
+        if (p.english()) return generateEnglish(p, body);
         // Priority: request body → project's own choice → Settings default.
         String voice = !blank(body.get("voice")) ? body.get("voice")
                 : p.voice != null ? p.voice
@@ -165,6 +183,40 @@ public class VoiceController {
                         dur == null ? "?" : String.format("%.1fs audio", dur),
                         (System.currentTimeMillis() - t0) / 1000.0));
             }
+        });
+    }
+
+    /** English project: every line read by Kokoro in one run (its own speed setting keeps the pitch). */
+    private Job generateEnglish(Project p, Map<String, String> body) {
+        String id = p.id;
+        String voice = kokoro.pick(!blank(body.get("voice")) ? body.get("voice") : p.voice);
+        String sceneId = body.get("sceneId");
+        double speed = clampSpeed(p.voiceSpeed != null ? p.voiceSpeed : settings.get().voiceSpeed);
+        List<String> targets = new ArrayList<>();
+        for (Scene sc : p.scenes) {
+            if ((sceneId == null || sceneId.equals(sc.id)) && !blank(sc.narration)) targets.add(sc.id);
+        }
+        if (targets.isEmpty()) throw new IllegalArgumentException("Không có cảnh nào có lời thoại");
+        return jobs.start("voice", "Kokoro: " + targets.size() + " cảnh", id, sceneId, ctx -> {
+            ctx.log("  giọng tiếng Anh (Kokoro): " + voice + (speed == 1.0 ? "" : " · tốc độ ×" + speed));
+            List<KokoroService.Line> lines = new ArrayList<>();
+            for (String sid : targets) {
+                Scene sc = projects.get(id).scene(sid);
+                lines.add(new KokoroService.Line(sc.narration, voice, speed, projects.file(id, "assets", "scene-" + sid + "-voice.wav")));
+            }
+            long t0 = System.currentTimeMillis();
+            kokoro.speak(lines, ctx);
+            if (ctx.cancelled()) return;
+            for (String sid : targets) {
+                String name = "scene-" + sid + "-voice.wav";
+                Double dur = ffmpeg.probeDuration(projects.file(id, "assets", name));
+                projects.mutate(id, pr -> {
+                    Scene x = pr.scene(sid);
+                    x.audioFile = name;
+                    x.audioDuration = dur;
+                });
+            }
+            ctx.log(String.format("  ✔ %d cảnh, mất %.0fs", targets.size(), (System.currentTimeMillis() - t0) / 1000.0));
         });
     }
 

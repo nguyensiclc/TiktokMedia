@@ -47,6 +47,8 @@ public class AppSettings {
     public boolean vieneuAutoStart = true;
     /** Preset or enrolled voice name (empty = VieNeu default "Hải Đăng"). */
     public String vieneuVoice = "";
+    /** Default Kokoro voice for English projects (see KokoroService.VOICES). */
+    public String kokoroVoice = "am_michael";
     /** auto, cpu, cuda */
     public String vieneuDevice = "auto";
 
@@ -100,6 +102,8 @@ public class AppSettings {
     public String browserProfileDir = "";
     /** YouTube channel name, used when Claude writes video titles / descriptions (e.g. "Xuyên Không Cùng Que"). */
     public String youtubeChannel = "";
+    /** Name of the YouTube channel for English videos (used in their titles, descriptions and hashtags). */
+    public String youtubeChannelEn = "";
     /** Path to chrome.exe used by "open Flow to sign in". Empty = auto-detect. */
     public String chromePath = "";
 

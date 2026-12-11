@@ -45,6 +45,9 @@ public class AutopilotController {
         }
         boolean yt = "youtube".equals(target);
         String visibility = String.valueOf(body.getOrDefault("youtubeVisibility", "PRIVATE"));
+        // English videos are YouTube videos (TikTok posts stay Vietnamese)
+        String language = yt && body.get("language") != null ? String.valueOf(body.get("language")) : "vi";
+        new Project().applyLanguage(language);
         if (yt && (!YoutubeService.VISIBILITY.contains(visibility) || "SCHEDULE".equals(visibility))) {
             throw new IllegalArgumentException("Chế độ YouTube không hợp lệ");
         }
@@ -76,6 +79,7 @@ public class AutopilotController {
                 if (yt) {
                     pr.queueTarget = "youtube";
                     pr.queueYoutubeVisibility = visibility;
+                    pr.applyLanguage(language);
                     pr.slides = false;      // a narrated video
                     pr.scriptMode = false;  // with voice
                     pr.textStyle = "bottom"; // subtitles at the bottom

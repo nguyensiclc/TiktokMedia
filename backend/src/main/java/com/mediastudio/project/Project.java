@@ -68,6 +68,26 @@ public class Project {
     /** tiktok-slides (swipe photos 3:4), tiktok-video (narrated, under 3 minutes), youtube-video (long narrated); null = older project. */
     public String kind;
 
+    /** Narration language: "vi" (VieNeu voices) or "en" (English, Kokoro voices); scripts, subtitles and YouTube text follow it. */
+    public static final java.util.Set<String> LANGUAGES = java.util.Set.of("vi", "en");
+    public String language = "vi";
+
+    public boolean english() {
+        return "en".equals(language);
+    }
+
+    /** The language's name as the script writer is told it. */
+    public String languageName() {
+        return english() ? "English" : "Vietnamese";
+    }
+
+    /** Sets the narration language (null / blank = Vietnamese). */
+    public void applyLanguage(String lang) {
+        String l = lang == null || lang.isBlank() ? "vi" : lang.trim().toLowerCase(java.util.Locale.ROOT);
+        if (!LANGUAGES.contains(l)) throw new IllegalArgumentException("Ngôn ngữ không hợp lệ: " + lang);
+        language = l;
+    }
+
     /**
      * Sets up a new project for one of {@link #KINDS}: every kind is 9:16 (swipe photos are exported 3:4).
      * tiktok-slides = words on the pictures, no voice; tiktok-video = narrated, TikTok's 3-minute limit;

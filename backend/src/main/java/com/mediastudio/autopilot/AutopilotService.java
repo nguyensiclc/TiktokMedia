@@ -72,7 +72,7 @@ public class AutopilotService {
         if (!hasScript) {
             String topic = p.topic == null || p.topic.isBlank() ? p.name : p.topic;
             int n = p.queueScenes != null ? p.queueScenes : yt ? youtubeScenes(p.niche) : "story".equals(p.niche) ? 12 : 34;
-            step(id, ctx, "Kịch bản", () -> agent.storyboard(id, topic, n, "Vietnamese", p.queueChibi ? Project.CHIBI_STYLE : "", false, p.niche, !yt));
+            step(id, ctx, "Kịch bản", () -> agent.storyboard(id, topic, n, p.languageName(), p.queueChibi ? Project.CHIBI_STYLE : "", false, p.niche, !yt));
         } else {
             ctx.log("  ✔ Kịch bản: đã có");
         }
