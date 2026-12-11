@@ -12,7 +12,9 @@ const profiles = ref([])
 const profileError = ref('')
 const open = ref(false)
 
-const defaultVoice = computed(() => settings.value?.vieneuVoice || '')
+const english = computed(() => props.project.language === 'en') // English project: Kokoro voices
+const kokoro = ref([])
+const defaultVoice = computed(() => english.value ? settings.value?.kokoroVoice || 'am_michael' : settings.value?.vieneuVoice || '')
 const defaultSpeed = computed(() => settings.value?.voiceSpeed || 1)
 
 const voice = computed(() => (props.project.voice != null ? props.project.voice : defaultVoice.value))
@@ -22,10 +24,14 @@ const custom = computed(() => props.project.voice != null || props.project.voice
 const voiceName = computed(() => {
   const id = voice.value
   if (!id) return 'Hải Đăng (mặc định)'
-  return profiles.value.find((p) => p.id === id)?.name || id
+  return [...profiles.value, ...kokoro.value].find((p) => p.id === id)?.name || id
 })
 
 async function loadProfiles() {
+  if (english.value) {
+    try { kokoro.value = await api.kokoroVoices(); profileError.value = '' } catch (e) { profileError.value = e.message }
+    return
+  }
   try {
     profiles.value = await api.voiceProfiles()
     profileError.value = ''
@@ -77,7 +83,7 @@ onMounted(async () => {
 <template>
   <div class="panel">
     <div class="row">
-      <h3 class="grow" style="margin:0"><Icon name="mic" />Giọng đọc của dự án</h3>
+      <h3 class="grow" style="margin:0"><Icon name="mic" />Giọng đọc của dự án<span v-if="english" class="badge en">Tiếng Anh · Kokoro</span></h3>
       <button class="small" @click="open = !open">{{ open ? 'Thu gọn' : 'Đổi giọng / tốc độ' }}</button>
     </div>
     <div class="row summary">
@@ -105,13 +111,20 @@ onMounted(async () => {
         <label class="grow" style="margin:0">Giọng (bấm nút phát để nghe thử ở tốc độ trên, bấm dòng để chọn)</label>
         <button class="small" @click="loadProfiles">↻ Tải lại</button>
       </div>
-      <div v-if="profileError" class="row muted small">
+      <template v-if="english">
+        <div v-if="profileError" class="err small">{{ profileError }}</div>
+        <VoicePicker :model-value="voice" :voices="kokoro" :speed="speed" @update:model-value="setVoice" />
+        <p class="muted small" style="margin:6px 0 0">
+          Dự án tiếng Anh đọc bằng Kokoro trên máy. Lần nghe thử đầu tiên phải cài Kokoro và tải mô hình nên mất vài phút.
+        </p>
+      </template>
+      <div v-else-if="profileError" class="row muted small">
         <span class="grow">VieNeu-TTS chưa chạy nên chưa có danh sách giọng.</span>
         <button class="small primary" :disabled="starting" @click="startVieneu">
           {{ starting ? 'Đang khởi động… (khoảng 20 giây)' : 'Khởi động VieNeu' }}
         </button>
       </div>
-      <VoicePicker v-else :model-value="voice" :voices="profiles" :speed="speed"
+      <VoicePicker v-else-if="!english" :model-value="voice" :voices="profiles" :speed="speed"
                    :default-option="{ id: '', name: 'Hải Đăng (mặc định của VieNeu)', gender: 'male' }"
                    @update:model-value="setVoice" />
       <p class="muted small" style="margin:6px 0 0">
@@ -124,4 +137,5 @@ onMounted(async () => {
 <style scoped>
 .summary { margin-top: 8px; gap: 8px; flex-wrap: wrap; }
 .small { font-size: 12px; }
+.en { margin-left: 8px; font-size: 11px; vertical-align: middle; }
 </style>

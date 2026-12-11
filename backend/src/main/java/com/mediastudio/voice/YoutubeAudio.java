@@ -100,9 +100,9 @@ public class YoutubeAudio {
         }
         String title = "", channel = "";
         if (Files.exists(meta)) {
-            String[] f = Files.readString(meta, StandardCharsets.UTF_8).trim().split("\\|", 2);
-            title = f[0].trim();
-            channel = f.length > 1 ? f[1].trim() : "";
+            String[] f = Files.readString(meta, StandardCharsets.UTF_8).strip().split("\\R", 2);
+            channel = f[0].trim();
+            title = f.length > 1 ? f[1].trim() : "";
             Files.deleteIfExists(meta);
         }
         ctx.log("  ✓ " + (title.isEmpty() ? id : "\"" + title + "\"") + (channel.isEmpty() ? "" : " · kênh " + channel));
@@ -116,7 +116,7 @@ public class YoutubeAudio {
                 "--download-sections", String.format(Locale.ROOT, "*%.1f-%.1f", from, from + WINDOW_SECONDS),
                 "--force-keyframes-at-cuts",
                 "-o", base + ".%(ext)s",
-                "--print-to-file", "%(title)s|%(channel)s", meta.getFileName().toString()));
+                "--print-to-file", "%(channel)s\n%(title)s", meta.getFileName().toString()));  // titles may contain "|"
         String ffmpeg = which(s.ffmpegPath);
         if (ffmpeg != null) cmd.addAll(List.of("--ffmpeg-location", ffmpeg));
         // YouTube now asks for a JavaScript runtime to unlock its formats; Node is already set up for the assistant.

@@ -89,7 +89,8 @@ public class YoutubeService {
                 script.append(i + 1).append(". [").append(timestamp(starts.get(i))).append("] ")
                         .append(s.narration == null ? "" : s.narration.trim()).append('\n');
             }
-            String channel = settings.get().youtubeChannel == null ? "" : settings.get().youtubeChannel.trim();
+            String ch = p.english() ? settings.get().youtubeChannelEn : settings.get().youtubeChannel;
+            String channel = ch == null ? "" : ch.trim();
             claude.runWriting(metaPrompt(p, channel, script.toString(), timestamp(starts.get(starts.size() - 1))),
                     "You write YouTube titles and descriptions for a professional educational channel. Never ask questions.",
                     dir, List.of("Write"), false, "claude", null, ctx);
@@ -143,7 +144,9 @@ public class YoutubeService {
                 Video length: about %s
                 Script (scene number, [start time], narration):
                 %s
-                Rules (same language as the narration, Vietnamese if it is Vietnamese):
+                Language: %s. Write title, intro, chapters, places, note, cta, tags and the thumbnail's big / small
+                lines in that language (the examples below are Vietnamese: translate their idea, not their words).
+                Rules:
                 - title: 50-70 characters (never more than 100), a curiosity-driven question or promise with the key words
                   people search for (place / era / the striking number). No clickbait that the video does not deliver,
                   no ALL CAPS, at most 1 emoji (or none). If the channel name implies a series format, follow it
@@ -165,8 +168,8 @@ public class YoutubeService {
                 - hashtags: 3-6. The FIRST three show above the title on YouTube: first a channel hashtag (from the
                   channel name, no accents, e.g. #xuyenkhongcungque) when there is a channel, then the 2 most relevant
                   topic tags. No accents, no spaces.
-                - tags: 10-15 search phrases for YouTube's Tags box, without accents removed (normal Vietnamese), most
-                  important first, total under 450 characters.
+                - tags: 10-15 search phrases for YouTube's Tags box, written normally (Vietnamese keeps its accents),
+                  most important first, total under 450 characters.
                 - thumbnail: the idea for the thumbnail picture:
                     prompt: English, 60-120 words: the ONE most striking moment of the video, with the host character
                       big and close (a strong emotion on the face) and one curious object or place, strong colour
@@ -181,7 +184,7 @@ public class YoutubeService {
                    "thumbnail": {"prompt": "...", "big": "...", "small": "...", "side": "right"}}
                 Write only that file.
                 """.formatted(channel.isEmpty() ? "(not set)" : channel, p.name, p.topic == null ? "" : p.topic,
-                length, script, META);
+                length, script, p.languageName(), META);
     }
 
     /** Start second of every scene in the render, plus the total length as the last element. */
@@ -360,7 +363,8 @@ public class YoutubeService {
             claude.run(postPrompt(video.toAbsolutePath().toString(), thumb == null ? null : thumb.toAbsolutePath().toString(),
                             Files.exists(srt) ? srt.toAbsolutePath().toString() : null, pr0.youtubeTitle,
                             pr0.youtubeDescription == null ? "" : pr0.youtubeDescription,
-                            pr0.youtubeTags == null ? "" : pr0.youtubeTags, visibility, finalWhen, endScreen),
+                            pr0.youtubeTags == null ? "" : pr0.youtubeTags, visibility, finalWhen, endScreen,
+                            pr0.english()),
                     "You operate YouTube Studio in a browser for the channel owner, who asked for this upload and"
                             + " approved every step described. Work autonomously; never ask questions. Never solve"
                             + " captchas or security checks.", dir, cfg, List.of("mcp__playwright", "Write"), ctx);
@@ -441,6 +445,14 @@ public class YoutubeService {
 
     static String postPrompt(String video, String thumb, String srt, String title, String description, String tags,
                              String visibility, String when, boolean endScreen) {
+        return postPrompt(video, thumb, srt, title, description, tags, visibility, when, endScreen, false);
+    }
+
+    /** @param english the video speaks English (video language and subtitles English instead of Vietnamese) */
+    static String postPrompt(String video, String thumb, String srt, String title, String description, String tags,
+                             String visibility, String when, boolean endScreen, boolean english) {
+        String lang = english ? "English" : "Vietnamese";
+        String langVi = english ? "Tiếng Anh" : "Tiếng Việt";
         String[] dt = when == null ? null : when.split(" ");
         String visibilityStep = switch (visibility) {
             case "SCHEDULE" -> """
@@ -459,7 +471,7 @@ public class YoutubeService {
 
                 VIDEO FILE: %s
                 THUMBNAIL FILE: %s
-                SUBTITLE FILE (.srt, Vietnamese, with timing): %s
+                SUBTITLE FILE (.srt, %s, with timing): %s
                 TITLE (type exactly, max 100 characters):
                 <<<
                 %s
@@ -495,7 +507,7 @@ public class YoutubeService {
                      · Altered or synthetic content / "Sử dụng AI": choose "No" / "Không" (the video is a cartoon
                        animation: no real people, no real footage, nothing that looks real).
                      · Tags / "Thẻ": type the TAGS, then press Enter.
-                     · Language and captions certification: video language "Vietnamese" / "Tiếng Việt" (leave the
+                     · Language and captions certification: video language "%s" / "%s" (leave the
                        certification empty).
                      · Category / "Danh mục": "Education" / "Giáo dục".
                      · Leave everything else as it is (comments allowed, no license changes).
@@ -523,16 +535,17 @@ public class YoutubeService {
                    UPLOADED only when the final button was clicked and YouTube confirmed it.
                 Never upload the video more than once and never click the final button twice. Do not delete videos,
                 do not change channel settings, do not log out. Keep your final message short.
-                """.formatted(video, thumb == null ? "(none)" : thumb, srt == null ? "(none)" : srt, title, description, tags,
+                """.formatted(video, thumb == null ? "(none)" : thumb, lang, srt == null ? "(none)" : srt, title, description, tags,
                 thumb == null ? "no thumbnail file: leave YouTube's automatic one."
                         : "click \"Upload file\" / \"Tải tệp lên\" (under Thumbnail / \"Hình thu nhỏ\") and upload the THUMBNAIL"
                         + " FILE with browser_file_upload. If the button is disabled because the channel is not verified"
                         + " (phone verification), skip it and say so in the result message.",
+                lang, langVi,
                 srt == null ? "no subtitle file: leave them as they are."
                         : "click \"Add\" / \"Thêm\" (or \"Edit\" / \"Chỉnh sửa\" next to automatic captions, then the upload"
-                        + " option). If asked for the video language first, pick Vietnamese / Tiếng Việt. Choose \"Upload file\""
+                        + " option). If asked for the video language first, pick " + lang + " / " + langVi + ". Choose \"Upload file\""
                         + " / \"Tải tệp lên\" → \"With timing\" / \"Có thời gian\" → Continue, upload the SUBTITLE FILE with"
-                        + " browser_file_upload, check the preview shows Vietnamese lines, then click \"Done\" / \"Xong\". If"
+                        + " browser_file_upload, check the preview shows " + lang + " lines, then click \"Done\" / \"Xong\". If"
                         + " anything fails, close that dialog without saving and go on (say so in the result message).",
                 endScreen ? "click \"Add\" / \"Thêm\", choose the template with 1 video + 1 subscribe element; set the video"
                         + " element to \"Best for viewer\" / \"Phù hợp nhất với người xem\"; if the editor lets you, move the"

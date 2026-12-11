@@ -101,6 +101,8 @@ async function startVieneu() {
 const s = ref(null)
 const profiles = ref([])
 const profileError = ref('')
+const kokoroVoices = ref([])
+api.kokoroVoices().then((v) => (kokoroVoices.value = v)).catch(() => {})
 async function loadProfiles() {
   try {
     profiles.value = await api.voiceProfiles()
@@ -273,6 +275,7 @@ onMounted(() => {
           </div>
           <div class="field"><label>Thư mục profile trình duyệt (trống = workspace/browser-profile)</label><input v-model="s.browserProfileDir" /></div>
           <div class="field"><label>Tên kênh YouTube (dùng khi viết tiêu đề, mô tả, hashtag)</label><input v-model="s.youtubeChannel" placeholder="VD Xuyên Không Cùng Que" /></div>
+          <div class="field"><label>Tên kênh YouTube cho video tiếng Anh (trống = không nhắc tên kênh)</label><input v-model="s.youtubeChannelEn" placeholder="VD Stickman Explains" /></div>
           <div class="field"><label>Đường dẫn chrome.exe (trống = tự tìm)</label><input v-model="s.chromePath" /></div>
           <div v-if="flow" class="status">
             <div>
@@ -403,6 +406,16 @@ onMounted(() => {
                      :default-option="{ id: '', name: 'Mặc định (Hải Đăng)', gender: 'male' }"
                      @update:model-value="(v) => { s.vieneuVoice = v; save() }" />
       </div>
+    </div>
+
+    <div v-show="tab === 'audio'" class="panel">
+      <h3><Icon name="mic" />Giọng tiếng Anh (Kokoro)</h3>
+      <p class="muted small">
+        Dùng cho video YouTube tiếng Anh. Kokoro chạy ngay trên máy, không cần mạng sau lần cài đầu
+        (lần đầu tự cài và tải mô hình khoảng 330 MB, mất vài phút). Không clone được giọng.
+      </p>
+      <VoicePicker :model-value="s.kokoroVoice || 'am_michael'" :voices="kokoroVoices" :speed="s.voiceSpeed || 1"
+                   @update:model-value="(v) => { s.kokoroVoice = v; save() }" />
     </div>
 
     <CustomVoices v-show="tab === 'audio'" @changed="loadProfiles" />

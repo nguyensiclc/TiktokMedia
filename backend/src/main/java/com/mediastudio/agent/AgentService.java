@@ -259,7 +259,9 @@ public class AgentService {
 
             if (!p.characters.isEmpty()) ctx.log("  dùng " + p.characters.size() + " nhân vật tham chiếu");
             AgentPrompts.Series series = p.slides ? null : AgentPrompts.Series.of(p.seriesPart, p.seriesParts, p.seriesPlan);
-            String prompt = AgentPrompts.storyboard(topic, count, language, style, p.aspect, p.characters, append, p.niche, series);
+            // An English project is always written in English, whatever the caller asked for.
+            String prompt = AgentPrompts.storyboard(topic, count, p.english() ? "English" : language, style, p.aspect,
+                    p.characters, append, p.niche, series);
             // Slides are still pictures with their text: pauses and wordless scenes only make sense in a video.
             if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche, count);
             claude.runWriting(prompt,

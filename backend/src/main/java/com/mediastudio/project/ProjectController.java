@@ -31,15 +31,23 @@ public class ProjectController {
         return projects.list();
     }
 
-    /** {name, kind: tiktok-slides | tiktok-video | youtube-video, aspect?} — kind sets the project up for that post. */
+    /**
+     * {name, kind: tiktok-slides | tiktok-video | youtube-video, aspect?, language?: vi | en} — kind sets the project up
+     * for that post; language en = an English video (script, Kokoro voice, subtitles and YouTube text in English).
+     */
     @PostMapping
     public Project create(@RequestBody Map<String, String> body) {
         String kind = body.get("kind");
         if (kind != null && !Project.KINDS.contains(kind)) {
             throw new IllegalArgumentException("Loại bài không hợp lệ: " + kind);
         }
+        String language = body.get("language");
+        new Project().applyLanguage(language); // fail before creating anything
         Project p = projects.create(body.get("name"), body.get("aspect"));
-        return kind == null ? p : projects.mutate(p.id, pr -> pr.applyKind(kind));
+        return projects.mutate(p.id, pr -> {
+            if (kind != null) pr.applyKind(kind);
+            pr.applyLanguage(language);
+        });
     }
 
     @GetMapping("/{id}")

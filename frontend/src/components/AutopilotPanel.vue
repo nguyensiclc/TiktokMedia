@@ -32,6 +32,7 @@ const YT_VIEW = [
   { id: 'PUBLIC', label: 'Công khai', hint: 'Mọi người xem được ngay khi đăng xong.' },
 ]
 const yt = computed(() => target.value === 'youtube')
+const ytLang = ref('vi') // narration language of YouTube videos: vi (VieNeu) or en (Kokoro)
 const maxScenes = computed(() => (yt.value ? 200 : 34))
 const VIEW = [
   { id: 'SELF_ONLY', label: 'Chỉ mình tôi' },
@@ -80,6 +81,7 @@ async function add() {
     const created = await api.post('/api/queue', {
       topics: topics.value, niche: niche.value, scenes: scenes.value, privacy: privacy.value, aiLabel: aiLabel.value, chibi: chibi.value,
       draft: !yt.value && draft.value, target: target.value, youtubeVisibility: ytVisibility.value,
+      language: yt.value ? ytLang.value : 'vi',
       startAt: noDraft && schedule.value && startAt.value ? new Date(startAt.value).toISOString() : '',
       intervalHours: interval.value,
     })
@@ -110,9 +112,17 @@ async function add() {
       lên TikTok: lưu vào bản nháp ngay khi xong, hoặc đăng đúng giờ hẹn.
     </p>
     <p v-else class="muted small">
-      Mỗi dòng một chủ đề. App tự viết kịch bản, tạo hình bằng Flow, tạo giọng VieNeu, xuất video có phụ đề, viết tiêu đề
-      &amp; mô tả, vẽ ảnh thu nhỏ rồi tải lên YouTube Studio đúng giờ hẹn. Chrome của app phải đóng lúc đăng.
+      Mỗi dòng một chủ đề. App tự viết kịch bản, tạo hình bằng Flow, tạo giọng {{ ytLang === 'en' ? 'tiếng Anh bằng Kokoro' : 'VieNeu' }},
+      xuất video có phụ đề, viết tiêu đề &amp; mô tả, vẽ ảnh thu nhỏ rồi tải lên YouTube Studio đúng giờ hẹn. Chrome của app phải đóng lúc đăng.
     </p>
+    <div v-if="yt" class="opts">
+      <span class="muted small">Lời đọc</span>
+      <div class="seg" role="radiogroup" aria-label="Ngôn ngữ lời đọc">
+        <label :class="{ on: ytLang === 'vi' }"><input v-model="ytLang" type="radio" name="add-lang" value="vi" /> Tiếng Việt</label>
+        <label :class="{ on: ytLang === 'en' }"><input v-model="ytLang" type="radio" name="add-lang" value="en" /> Tiếng Anh</label>
+      </div>
+      <span v-if="ytLang === 'en'" class="muted small">Chủ đề có thể gõ tiếng Việt: kịch bản vẫn viết bằng tiếng Anh.</span>
+    </div>
     <textarea v-model="topics" rows="3" placeholder="VD:&#10;Ngô Quyền và trận Bạch Đằng năm 938&#10;Quang Trung đại phá quân Thanh năm 1789" />
     <div class="opts">
       <div class="seg" role="radiogroup" aria-label="Ngách nội dung">

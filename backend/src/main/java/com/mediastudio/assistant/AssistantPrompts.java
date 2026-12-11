@@ -151,7 +151,9 @@ final class AssistantPrompts {
             - GET /api/projects — danh sách tóm tắt (mới nhất trước: số cảnh, số cảnh có hình, đã xuất chưa, trạng thái đăng).
               GET /api/projects/{id} — chi tiết đầy đủ.
             - POST /api/projects {name, kind} — tạo dự án (trả Project). kind là loại anh đã chọn: "tiktok-slides" | \
-              "tiktok-video" | "youtube-video"; app tự đặt 9:16, ảnh lướt / giọng đọc, kiểu chữ theo loại.
+              "tiktok-video" | "youtube-video"; app tự đặt 9:16, ảnh lướt / giọng đọc, kiểu chữ theo loại. Thêm language:"en" \
+              cho video YouTube tiếng Anh: kịch bản, giọng Kokoro (GET /api/voice/kokoro/voices), phụ đề, tiêu đề, mô tả \
+              đều tiếng Anh; mặc định "vi".
             - PUT /api/projects/{id} — lưu: gửi lại TOÀN BỘ Project vừa GET sau khi sửa (name, aspect, topic, niche, styleBible, \
               scriptMode, voiceScript, textStyle, crossfade, voice, voiceSpeed, slides, musicVolume, scenes[{id,narration,imagePrompt,duration,customDuration,sfx,lead,hold}]). \
               Cảnh không có trong scenes sẽ bị xoá; thứ tự scenes = thứ tự cảnh.
@@ -203,7 +205,8 @@ final class AssistantPrompts {
               scenes?, chibi?, draft?:bool, privacy?, aiLabel?, youtubeVisibility?:"PRIVATE"|"UNLISTED"|"PUBLIC", \
               startAt?: ISO-8601 UTC, intervalHours?:24} — tạo mỗi chủ đề 1 dự án 9:16. target "tiktok" = list ảnh TikTok \
               (scenes tối đa 34; draft=true: lưu nháp TikTok ngay khi xong); target "youtube" = video YouTube, tự làm giọng, \
-              xuất video, tiêu đề, ảnh thu nhỏ rồi tải lên (mặc định PRIVATE). Video TikTok chưa có trong danh sách này.
+              xuất video, tiêu đề, ảnh thu nhỏ rồi tải lên (mặc định PRIVATE); thêm language:"en" để làm video YouTube \
+              tiếng Anh (giọng Kokoro). Video TikTok chưa có trong danh sách này.
             - POST /api/queue/projects/{id} {action:"queue"|"remove"|"now"|"retry", scheduledAt?, privacy?}.
             - GET /api/queue/status; POST /api/queue/pause {paused}; POST /api/queue/stop.
             - POST /api/sync/check {topics:[...]} — chủ đề nào đã làm rồi (trên máy này hoặc máy khác dùng chung danh sách). \

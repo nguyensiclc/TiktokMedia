@@ -17,6 +17,7 @@ const showManual = ref(false)
 const showLog = ref(false)
 const name = ref('')
 const kind = ref(null) // no default: the user confirms one of the three kinds before a new post
+const language = ref('vi') // YouTube videos can be English (Kokoro voice); TikTok posts stay Vietnamese
 const KINDS = [
   { id: 'tiktok-slides', label: 'List ảnh TikTok', hint: 'Tối đa 35 ảnh 3:4, chữ trên hình, không giọng đọc' },
   { id: 'tiktok-video', label: 'Video TikTok', hint: '9:16, có giọng đọc, dưới 3 phút' },
@@ -276,7 +277,7 @@ async function create() {
   try {
     if (!(await confirmNoDuplicates([name.value]))) return
     if (!kind.value) { error.value = 'Hãy chọn loại bài trước khi tạo'; return }
-    const p = await api.createProject(name.value, '9:16', kind.value)
+    const p = await api.createProject(name.value, '9:16', kind.value, kind.value === 'youtube-video' ? language.value : 'vi')
     router.push(`/project/${p.id}`)
   } catch (e) {
     error.value = e.message
@@ -314,6 +315,12 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('ms:refr
         <input v-model="kind" type="radio" name="new-kind" :value="k.id" />
         <b>{{ k.label }}</b><span class="muted small">{{ k.hint }}</span>
       </label>
+      <div v-if="kind === 'youtube-video'" class="seg lang" role="radiogroup" aria-label="Ngôn ngữ lời đọc">
+        <span class="muted small">Lời đọc</span>
+        <label :class="{ on: language === 'vi' }"><input v-model="language" type="radio" name="new-lang" value="vi" /> Tiếng Việt</label>
+        <label :class="{ on: language === 'en' }"><input v-model="language" type="radio" name="new-lang" value="en" /> Tiếng Anh</label>
+        <span v-if="language === 'en'" class="muted small">Kịch bản, giọng đọc (Kokoro), phụ đề và mô tả YouTube đều bằng tiếng Anh.</span>
+      </div>
     </div>
     <div class="grow">
       <label>Tên dự án</label>
@@ -397,6 +404,7 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('ms:refr
 <style scoped>
 .kinds { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
 .kinds > .muted { flex-basis: 100%; }
+.lang { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .kind { flex: 1 1 180px; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; margin: 0; }
 .kind.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .kind input { position: absolute; opacity: 0; width: 1px; height: 1px; }
