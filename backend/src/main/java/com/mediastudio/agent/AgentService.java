@@ -262,6 +262,7 @@ public class AgentService {
             // An English project is always written in English, whatever the caller asked for.
             String prompt = AgentPrompts.storyboard(topic, count, p.english() ? "English" : language, style, p.aspect,
                     p.characters, append, p.niche, series);
+            if (explainer) prompt += AgentPrompts.hostRule(hostName(p), p.english());
             // Slides are still pictures with their text: pauses and wordless scenes only make sense in a video.
             if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche, count);
             claude.runWriting(prompt,
@@ -714,6 +715,13 @@ public class AgentService {
             for (String s : mcp.enabledServers()) tools.add("mcp__" + s);
             claude.run(prompt, AgentPrompts.system(p), dir, cfg, tools, ctx);
         });
+    }
+
+    /** The host-figure name of the channel this project goes to (empty = Claude picks one). */
+    String hostName(Project p) {
+        boolean youtube = "youtube-video".equals(p.kind) || (p.kind == null && p.english());
+        return settings.get().hostFor(youtube ? "youtube" : "tiktok", p.language,
+                youtube ? p.youtubeChannelId : p.tiktokChannelId);
     }
 
     private interface PromptFn {

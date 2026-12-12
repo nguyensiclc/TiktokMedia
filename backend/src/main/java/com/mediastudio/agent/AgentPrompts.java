@@ -793,6 +793,18 @@ final class AgentPrompts {
     /** Default scene count of an explainer video (about 7-9 minutes read aloud). */
     static final int EXPLAINER_SCENES = 60;
 
+    /** Name of the explainer's host figure, fixed per channel so every video of a channel has the same host. */
+    static String hostRule(String host, boolean english) {
+        if (host != null && !host.isBlank()) {
+            return "\nHOST NAME: the host figure is always called \"" + host.strip() + "\" (same name in the narration,"
+                    + " styleBible, characters and every \"Characters:\" line). Keep the era-correct look; only the name"
+                    + " is fixed.\n";
+        }
+        if (!english) return "";
+        return "\nHOST NAME: give the host figure a short English name that an English voice reads easily and that"
+                + " English-speaking viewers remember (never \"Que\" or another Vietnamese word).\n";
+    }
+
     /**
      * Explainer niche: a "why / how" question (how ancient people survived the cold, why castles had moats…)
      * answered step by step with real facts, told by a narrator with one recurring host figure in the pictures.

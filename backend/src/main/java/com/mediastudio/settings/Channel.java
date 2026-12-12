@@ -17,6 +17,11 @@ public class Channel {
     public String name = "";
     /** Language of the videos posted here: vi | en. Picks the default channel for a project of that language. */
     public String language = "vi";
+    /**
+     * Name of the recurring host figure in this channel's explainer videos (e.g. "Que"). Empty = Claude names one in
+     * the channel's language.
+     */
+    public String host = "";
     /** Chrome profile folder. Empty = the default for this id (see AppSettings.profile). */
     public String profileDir = "";
 
@@ -28,6 +33,11 @@ public class Channel {
         this.platform = platform;
         this.name = name == null ? "" : name;
         this.language = language;
+    }
+
+    public Channel(String id, String platform, String name, String language, String host) {
+        this(id, platform, name, language);
+        this.host = host;
     }
 
     public boolean youtube() {

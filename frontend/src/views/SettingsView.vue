@@ -179,7 +179,7 @@ async function loadChannels() {
   } catch { chanStatus.value = {} }
 }
 function addChannel(platform) {
-  s.value.channels.push({ id: '', platform, name: '', language: 'vi', profileDir: '' })
+  s.value.channels.push({ id: '', platform, name: '', language: 'vi', host: '', profileDir: '' })
 }
 async function removeChannel(i) {
   const c = s.value.channels[i]
@@ -340,13 +340,15 @@ onMounted(() => {
       <h2>Kênh đăng bài</h2>
       <p class="muted small">
         Mỗi kênh YouTube / TikTok có một Chrome riêng, đăng nhập một lần. Khi đăng, chọn kênh ngay dưới nút Đăng; mặc định là
-        kênh đầu tiên cùng ngôn ngữ với dự án. Tên kênh YouTube được dùng khi viết tiêu đề, mô tả, hashtag.
+        kênh đầu tiên cùng ngôn ngữ với dự án. Tên kênh YouTube được dùng khi viết tiêu đề, mô tả, hashtag. Ô Nhân vật là tên
+        nhân vật dẫn chuyện trong video giải thích của kênh (để trống: Claude tự đặt tên theo ngôn ngữ của kênh).
       </p>
       <div v-if="s.channels" class="chans">
         <div v-for="(c, i) in s.channels" :key="c.id || 'new' + i" class="chan">
           <span class="badge">{{ c.platform === 'youtube' ? 'YouTube' : 'TikTok' }}</span>
           <input v-model="c.name" class="cname" aria-label="Tên kênh" :placeholder="c.platform === 'youtube' ? 'Tên kênh, VD Xuyên Không Cùng Que' : 'Tên kênh, VD @que.lichsu'" />
           <select v-model="c.language" aria-label="Ngôn ngữ" style="width:auto"><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh</option></select>
+          <input v-model="c.host" class="chost" aria-label="Tên nhân vật dẫn chuyện" :placeholder="c.language === 'en' ? 'Nhân vật, VD Pip' : 'Nhân vật, VD Que'" title="Tên nhân vật dẫn chuyện trong video giải thích của kênh này. Để trống: Claude tự đặt tên theo ngôn ngữ của kênh." />
           <span class="small nowrap" :title="chanStatus[c.id]?.profile"><span :class="chanState(c).cls">●</span> {{ chanState(c).text }}<span v-if="chanStatus[c.id]?.sharedWithFlow" class="muted"> · chung Chrome với Flow</span></span>
           <span class="grow" />
           <button class="small" @click="channelLogin(i)"><Icon name="key" /> Đăng nhập</button>
@@ -625,6 +627,7 @@ onMounted(() => {
 .chan { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; background: var(--panel-2); border-radius: 10px; }
 .chan input, .chan select { margin: 0; }
 .chan .cname { flex: 1 1 200px; min-width: 160px; width: auto; }
+.chan .chost { flex: 0 1 130px; min-width: 100px; width: auto; }
 .nowrap { white-space: nowrap; }
 code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
 </style>
