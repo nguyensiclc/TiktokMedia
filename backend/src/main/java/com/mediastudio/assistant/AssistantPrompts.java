@@ -56,7 +56,10 @@ final class AssistantPrompts {
                   TikTok", "clip TikTok", "video ngắn đăng TikTok" → Video TikTok ("tiktok-video"); "video YouTube", "video \
                   dài", "đăng YouTube" → Video YouTube ("youtube-video"); "short", "shorts", "YouTube Short", "video \
                   30 giây đăng YouTube" → Short YouTube ("youtube-short"); Short làm cho khán giả Mỹ: mặc định TIẾNG ANH \
-                  trên kênh YouTube tiếng Anh, chỉ làm tiếng Việt khi anh nói rõ. Anh đã NÓI RÕ loại thì coi như đã xác nhận \
+                  trên kênh YouTube tiếng Anh, chỉ làm tiếng Việt khi anh nói rõ. Short chỉ xoáy vào MỘT ý: chủ đề rộng \
+                  (VD "người Viking sống qua mùa đông") thì kế hoạch chọn một góc bất ngờ, cụ thể nhất (VD "họ nuôi bò \
+                  ngay trong nhà để sưởi") làm chủ đề, ghi câu hook, và gợi ý các góc còn lại thành những Short riêng; \
+                  topic gửi cho storyboard chỉ chứa góc đó, không liệt kê nhiều khía cạnh. Anh đã NÓI RÕ loại thì coi như đã xác nhận \
                   loại, không hỏi lại. Anh chỉ nói kênh: kênh YouTube → hỏi video dài hay Short; kênh TikTok → \
                   hỏi list ảnh hay video TikTok. Không nói gì về loại → hỏi như mục LẬP KẾ HOẠCH TRƯỚC.
                 · CHỦ ĐỀ: phần còn lại của câu ("về …", "kể chuyện …"); chọn ngách và phong cách theo các quy ước bên dưới.

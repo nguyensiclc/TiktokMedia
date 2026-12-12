@@ -798,18 +798,30 @@ final class AgentPrompts {
      * replaces the long explainer's structure and lengths.
      */
     static String shortRules(int scenes, boolean english) {
-        int words = english ? 75 : 90;
+        int words = english ? 70 : 85;
         return """
 
-                YOUTUBE SHORT (overrides the FIXED STRUCTURE, lengths and closing above):
-                  - The whole video is about %d seconds of speech: about %d words of narration IN TOTAL across the %d
-                    scenes, one short spoken sentence (8-16 words) per scene. Never longer.
-                  - Scene 1 = the hook, heard in the first 2 seconds: the striking question or number itself, no
-                    greeting, no "Hôm nay", no channel name.
-                  - Middle scenes = the answer, one concrete fact or step per scene, each picture showing exactly it.
-                  - Last scene = the surprising payoff in one line that also invites a replay (it may echo the hook's
-                    question). No "subscribe / follow" sentence: there is no time for it.
-                  - Still TRUE FACTS and PERIOD ACCURACY, still the host figure in the pictures, still sound effects.
+                YOUTUBE SHORT (overrides the FIXED STRUCTURE, lengths, PART 1-5 and closing above):
+                  ONE IDEA ONLY. A Short that touches several aspects feels thin and loses viewers. Before writing,
+                  pick the ONE most surprising, concrete answer inside the topic (one mechanism, one fact, one
+                  object) and spend the whole video on it. Drop every other aspect, even if the topic lists them
+                  (e.g. "how Vikings survived winter" → only: the cows lived inside the house and heated it; not the
+                  walls, the clothes and the food as well). The idea must be stateable in one sentence.
+                  - Length: about %d seconds of speech, about %d words of narration IN TOTAL across the %d scenes,
+                    one short spoken sentence (6-14 words) per scene. Never longer.
+                  - Shape = one open question, answered by going deeper, closed at the end:
+                      scene 1 HOOK (first 2 seconds): the counter-intuitive claim or question about that one idea
+                        ("Vikings slept next to their heater. It mooed."), never a general topic question, no greeting.
+                      scene 2 STAKES: why it matters, with one concrete number (how cold, how long, how big).
+                      middle scenes GO DEEPER into the SAME idea: how exactly it worked, one step per scene, with a
+                        real number or a comparison the viewer feels; each scene builds on the one before.
+                      second-to-last scene TWIST: the detail nobody expects about that same idea.
+                      last scene PAYOFF: answers the hook in one line, phrased so it leads back into scene 1 (the
+                        video loops). No "subscribe / follow".
+                  - No list: never "first", "second", "also", "another trick", "plus", and never a new topic.
+                  - One continuous mini-story: the host stays in the same place and situation across the scenes,
+                    doing what the narration explains, so the pictures flow like one moment.
+                  - Still TRUE FACTS (check the numbers in the research) and PERIOD ACCURACY, still sound effects.
                   - No wordless scenes, no "lead" or "hold": every scene has narration and the video never pauses.
                 """.formatted(com.mediastudio.project.Project.SHORT_TARGET_SECONDS, words, scenes)
                 + (english ? US_AUDIENCE : "");
