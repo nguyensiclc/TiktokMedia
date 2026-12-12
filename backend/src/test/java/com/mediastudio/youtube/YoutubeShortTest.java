@@ -26,9 +26,11 @@ class YoutubeShortTest {
     void shortScriptIsAboutThirtySeconds() {
         String vi = AgentPromptsAccess.shortRules(7, false);
         assertTrue(vi.contains("about 30 seconds"));
-        assertTrue(vi.contains("about 90 words"));
+        assertTrue(vi.contains("about 85 words"));
+        assertTrue(vi.contains("ONE IDEA ONLY"));
+        assertTrue(vi.contains("No list"));
         assertTrue(vi.contains("No wordless scenes"));
-        assertTrue(AgentPromptsAccess.shortRules(7, true).contains("about 75 words"));
+        assertTrue(AgentPromptsAccess.shortRules(7, true).contains("about 70 words"));
     }
 
     @Test
