@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, fileUrl } from '../api'
 import { ask } from '../confirm'
@@ -16,13 +16,20 @@ const showAdd = ref(false)
 const showManual = ref(false)
 const showLog = ref(false)
 const name = ref('')
-const kind = ref(null) // no default: the user confirms one of the three kinds before a new post
+const kind = ref(null) // no default: the user confirms one of the kinds before a new post
 const language = ref('vi') // YouTube videos can be English (Kokoro voice); TikTok posts stay Vietnamese
 const KINDS = [
   { id: 'tiktok-slides', label: 'List ảnh TikTok', hint: 'Tối đa 35 ảnh 3:4, chữ trên hình, không giọng đọc' },
   { id: 'tiktok-video', label: 'Video TikTok', hint: '9:16, có giọng đọc, dưới 3 phút' },
   { id: 'youtube-video', label: 'Video YouTube', hint: '9:16, video giải thích dài, phụ đề dưới, chuyển cảnh mờ' },
+  { id: 'youtube-short', label: 'Short YouTube', hint: '9:16, khoảng 30 giây, tiếng Anh cho khán giả Mỹ, người que giải thích một câu hỏi' },
 ]
+const youtubeKind = (k) => k === 'youtube-video' || k === 'youtube-short'
+// Shorts are made for a US audience: English unless the user switches back.
+watch(kind, (k, old) => {
+  if (k === 'youtube-short') language.value = 'en'
+  else if (old === 'youtube-short') language.value = 'vi'
+})
 let timer = null
 
 const STATE = {
@@ -277,7 +284,7 @@ async function create() {
   try {
     if (!(await confirmNoDuplicates([name.value]))) return
     if (!kind.value) { error.value = 'Hãy chọn loại bài trước khi tạo'; return }
-    const p = await api.createProject(name.value, '9:16', kind.value, kind.value === 'youtube-video' ? language.value : 'vi')
+    const p = await api.createProject(name.value, '9:16', kind.value, youtubeKind(kind.value) ? language.value : 'vi')
     router.push(`/project/${p.id}`)
   } catch (e) {
     error.value = e.message
@@ -315,7 +322,7 @@ onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener('ms:refr
         <input v-model="kind" type="radio" name="new-kind" :value="k.id" />
         <b>{{ k.label }}</b><span class="muted small">{{ k.hint }}</span>
       </label>
-      <div v-if="kind === 'youtube-video'" class="seg lang" role="radiogroup" aria-label="Ngôn ngữ lời đọc">
+      <div v-if="youtubeKind(kind)" class="seg lang" role="radiogroup" aria-label="Ngôn ngữ lời đọc">
         <span class="muted small">Lời đọc</span>
         <label :class="{ on: language === 'vi' }"><input v-model="language" type="radio" name="new-lang" value="vi" /> Tiếng Việt</label>
         <label :class="{ on: language === 'en' }"><input v-model="language" type="radio" name="new-lang" value="en" /> Tiếng Anh</label>

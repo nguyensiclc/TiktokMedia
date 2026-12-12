@@ -22,7 +22,7 @@ class AssistantPromptsTest {
         assertTrue(AssistantPrompts.SYSTEM.contains("KỂ CẢ video đăng YouTube"));
         assertFalse(AssistantPrompts.SYSTEM.contains("thường để 16:9"));
         // a new post starts with the user picking one of the three kinds
-        assertTrue(AssistantPrompts.SYSTEM.contains("PHẢI xác nhận đúng 1 trong 3 loại")
+        assertTrue(AssistantPrompts.SYSTEM.contains("PHẢI xác nhận đúng 1 trong 4 loại")
                 && AssistantPrompts.SYSTEM.contains("\"tiktok-slides\"")
                 && AssistantPrompts.SYSTEM.contains("target:\"tiktok\"|\"youtube\" (BẮT BUỘC"));
     }

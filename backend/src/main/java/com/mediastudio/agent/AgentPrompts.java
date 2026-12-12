@@ -793,6 +793,37 @@ final class AgentPrompts {
     /** Default scene count of an explainer video (about 7-9 minutes read aloud). */
     static final int EXPLAINER_SCENES = 60;
 
+    /**
+     * A YouTube Short: about {@link com.mediastudio.project.Project#SHORT_TARGET_SECONDS} seconds spoken, so it
+     * replaces the long explainer's structure and lengths.
+     */
+    static String shortRules(int scenes, boolean english) {
+        int words = english ? 75 : 90;
+        return """
+
+                YOUTUBE SHORT (overrides the FIXED STRUCTURE, lengths and closing above):
+                  - The whole video is about %d seconds of speech: about %d words of narration IN TOTAL across the %d
+                    scenes, one short spoken sentence (8-16 words) per scene. Never longer.
+                  - Scene 1 = the hook, heard in the first 2 seconds: the striking question or number itself, no
+                    greeting, no "Hôm nay", no channel name.
+                  - Middle scenes = the answer, one concrete fact or step per scene, each picture showing exactly it.
+                  - Last scene = the surprising payoff in one line that also invites a replay (it may echo the hook's
+                    question). No "subscribe / follow" sentence: there is no time for it.
+                  - Still TRUE FACTS and PERIOD ACCURACY, still the host figure in the pictures, still sound effects.
+                  - No wordless scenes, no "lead" or "hold": every scene has narration and the video never pauses.
+                """.formatted(com.mediastudio.project.Project.SHORT_TARGET_SECONDS, words, scenes)
+                + (english ? US_AUDIENCE : "");
+    }
+
+    /** English Shorts are watched mostly in the United States. */
+    static final String US_AUDIENCE = """
+                  - AUDIENCE: viewers in the United States. American English and spelling, casual and punchy like a
+                    popular US Shorts narrator. Give US units first (feet, miles, pounds, °F) with metric in brackets
+                    only when it helps ("minus 40°F (-40°C)"). Explain any foreign place or term in 2-3 words. When it
+                    fits naturally, compare with something every American knows (a football field, a school bus, the
+                    Statue of Liberty), never forced.
+                """;
+
     /** Name of the explainer's host figure, fixed per channel so every video of a channel has the same host. */
     static String hostRule(String host, boolean english) {
         if (host != null && !host.isBlank()) {

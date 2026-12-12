@@ -264,7 +264,9 @@ public class AgentService {
                     p.characters, append, p.niche, series);
             if (explainer) prompt += AgentPrompts.hostRule(hostName(p), p.english());
             // Slides are still pictures with their text: pauses and wordless scenes only make sense in a video.
-            if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche, count);
+            // A 30-second Short has no time for them.
+            if (p.short_()) prompt += AgentPrompts.shortRules(count, p.english());
+            else if (!p.slides) prompt += AgentPrompts.pacingRules(p.niche, count);
             claude.runWriting(prompt,
                     AgentPrompts.system(p), dir, tools,
                     p.characters.stream().anyMatch(c -> c.file != null && !c.file.isBlank()), ai, model, ctx);
@@ -719,7 +721,7 @@ public class AgentService {
 
     /** The host-figure name of the channel this project goes to (empty = Claude picks one). */
     String hostName(Project p) {
-        boolean youtube = "youtube-video".equals(p.kind) || (p.kind == null && p.english());
+        boolean youtube = p.youtube();
         return settings.get().hostFor(youtube ? "youtube" : "tiktok", p.language,
                 youtube ? p.youtubeChannelId : p.tiktokChannelId);
     }

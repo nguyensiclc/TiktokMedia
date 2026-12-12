@@ -57,8 +57,8 @@ public class TranslateService {
             Path out = dir.resolve(OUT);
             Files.deleteIfExists(out);
             // The host figure takes the English channel's host name (or an English one Claude picks).
-            String from = host(copy, settings.get().hostFor("youtube-video".equals(src.kind) ? "youtube" : "tiktok",
-                    src.language, "youtube-video".equals(src.kind) ? src.youtubeChannelId : src.tiktokChannelId));
+            String from = host(copy, settings.get().hostFor(src.youtube() ? "youtube" : "tiktok",
+                    src.language, src.youtube() ? src.youtubeChannelId : src.tiktokChannelId));
             String to = settings.get().hostFor("youtube", "en", null);
             claude.runWriting(prompt(copy, from, to), "You translate narration scripts for an English YouTube channel. Never ask questions.",
                     dir, List.of("Write"), false, "claude", null, ctx);
@@ -97,7 +97,7 @@ public class TranslateService {
         c.name = "[EN] " + (src.name == null || src.name.isBlank() ? (src.topic == null ? "" : cut(src.topic, 60)) : src.name);
         c.createdAt = java.time.Instant.now();
         c.language = "en";
-        c.kind = "youtube-video";
+        c.kind = src.short_() ? "youtube-short" : "youtube-video"; // English goes to the English YouTube channel
         c.youtubeChannelId = null; // the English channel, not the source's Vietnamese one
         c.tiktokChannelId = null;
         c.voice = null; // VieNeu voice ids mean nothing to Kokoro: use the English default
