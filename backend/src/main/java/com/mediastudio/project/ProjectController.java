@@ -36,7 +36,7 @@ public class ProjectController {
     }
 
     /**
-     * {name, kind: tiktok-slides | tiktok-video | youtube-video, aspect?, language?: vi | en} — kind sets the project up
+     * {name, kind: tiktok-slides | tiktok-video | youtube-video | youtube-short, aspect?, language?: vi | en} — kind sets the project up
      * for that post; language en = an English video (script, Kokoro voice, subtitles and YouTube text in English).
      */
     @PostMapping
@@ -50,7 +50,7 @@ public class ProjectController {
         Channel chan = channelId == null || channelId.isBlank() ? null : settings.get().channel(channelId);
         if (channelId != null && !channelId.isBlank()) {
             if (chan == null) throw new IllegalArgumentException("Không có kênh này: " + channelId);
-            if (kind != null && chan.youtube() != "youtube-video".equals(kind)) {
+            if (kind != null && chan.youtube() != Project.youtubeKind(kind)) {
                 throw new IllegalArgumentException("Kênh " + chan.name + " là kênh " + (chan.youtube() ? "YouTube" : "TikTok")
                         + ", không đăng được loại bài này");
             }

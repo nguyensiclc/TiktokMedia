@@ -59,9 +59,11 @@ public class YoutubeService {
     private final JobService jobs;
     private final SettingsService settings;
     private final FlowApiService flow;
+    private final com.mediastudio.render.FfmpegService ffmpeg;
 
     public YoutubeService(ClaudeCli claude, McpConfigWriter mcp, ProjectService projects, JobService jobs,
-                          SettingsService settings, FlowApiService flow) {
+                          SettingsService settings, FlowApiService flow, com.mediastudio.render.FfmpegService ffmpeg) {
+        this.ffmpeg = ffmpeg;
         this.claude = claude;
         this.mcp = mcp;
         this.projects = projects;
@@ -92,7 +94,9 @@ public class YoutubeService {
             }
             String ch = channel(p).name;
             String channel = ch == null ? "" : ch.trim();
-            claude.runWriting(metaPrompt(p, channel, script.toString(), timestamp(starts.get(starts.size() - 1))),
+            String length = timestamp(starts.get(starts.size() - 1));
+            claude.runWriting(p.short_() ? shortMetaPrompt(p, channel, script.toString(), length)
+                            : metaPrompt(p, channel, script.toString(), length),
                     "You write YouTube titles and descriptions for a professional educational channel. Never ask questions.",
                     dir, List.of("Write"), false, "claude", null, ctx);
             if (!Files.exists(out)) throw new IOException("AI không tạo " + META);
@@ -107,13 +111,14 @@ public class YoutubeService {
                     chapters.add(new String[]{String.valueOf(scene), t});
                 }
             }
-            List<String> lines = chapterLines(chapters, starts);
+            List<String> lines = p.short_() ? List.of() : chapterLines(chapters, starts); // Shorts have no chapters
             List<String> places = texts(j.path("places"));
             List<String> hashtags = new ArrayList<>();
             for (String h : texts(j.path("hashtags"))) {
                 String tag = h.replace(" ", "");
                 if (!tag.isEmpty()) hashtags.add(tag.startsWith("#") ? tag : "#" + tag);
             }
+            if (p.short_() && hashtags.stream().noneMatch(h -> h.equalsIgnoreCase("#shorts"))) hashtags.add(0, "#Shorts");
             String desc = description(j.path("intro").asText(""), lines, j.path("placesHeading").asText(""), places,
                     j.path("note").asText(""), j.path("cta").asText(""), hashtags, p.english());
             String tags = joinTags(texts(j.path("tags")));
@@ -134,6 +139,34 @@ public class YoutubeService {
             ctx.log("✔ Mô tả (" + desc.length() + " ký tự, " + lines.size() + " chương):\n" + desc);
             ctx.log("✔ Thẻ: " + tags);
         });
+    }
+
+    /** Texts of a YouTube Short: a short title and description, #Shorts, no chapters and no thumbnail. */
+    static String shortMetaPrompt(Project p, String channel, String script, String length) {
+        return """
+                Write the YouTube upload texts for this YouTube SHORT (a vertical video of about %s).
+                Channel: %s
+                Project: %s
+                Topic: %s
+                Script (scene number, [start time], narration):
+                %s
+                Language: %s. Write title, intro, cta and tags in that language.%s
+                Rules:
+                - title: 30-60 characters: the hook question or the striking fact with the key search words. No
+                  clickbait the video does not deliver, no ALL CAPS, at most 1 emoji (or none), no hashtag in it.
+                - intro: 1-2 short sentences: the question and a hint of the surprising answer. Start with one emoji.
+                - cta: one short sentence inviting viewers to follow the channel for more (use its name when given).
+                - hashtags: 3-5, the FIRST one "#Shorts", then a channel hashtag (from the channel name, no accents)
+                  when there is a channel, then topic tags. No accents, no spaces.
+                - tags: 6-10 search phrases, written normally (Vietnamese keeps its accents), most important first.
+                Do not invent facts that are not in the script.
+                Write ./%s (overwrite) as exactly one JSON object:
+                  {"title": "...", "intro": "...", "cta": "...", "hashtags": ["#Shorts", "..."], "tags": ["..."]}
+                Write only that file.
+                """.formatted(length, channel.isEmpty() ? "(not set)" : channel, p.name, p.topic == null ? "" : p.topic,
+                script, p.languageName(), p.english()
+                        ? "\nAudience: viewers in the United States: American English, the words Americans search for." : "",
+                META);
     }
 
     static String metaPrompt(Project p, String channel, String script, String length) {
@@ -375,14 +408,25 @@ public class YoutubeService {
         if (AgentService.profileInUse(profile(p))) {
             throw new IllegalStateException("Chrome đang mở với profile của app — hãy đóng Chrome rồi bấm lại");
         }
+        if (p.short_()) {
+            Double length = ffmpeg.probeDuration(projects.file(projectId, "output", p.lastRender));
+            if (length != null && length > Project.SHORT_MAX_SECONDS) {
+                throw new IllegalArgumentException(String.format(java.util.Locale.ROOT,
+                        "Video dài %d giây: YouTube chỉ coi video dọc tối đa %d giây là Short. Hãy bớt cảnh rồi xuất lại.",
+                        Math.round(length), Project.SHORT_MAX_SECONDS));
+            }
+            endScreen = false; // Shorts have no end screens
+        }
         String finalWhen = when;
+        boolean finalEnd = endScreen;
         return jobs.start("youtube-studio", "YouTube Studio: " + VISIBILITY_LABEL.get(visibility)
                 + (finalWhen == null ? "" : " " + finalWhen), projectId, null, ctx -> {
             Project pr0 = projects.get(projectId);
             Path dir = projects.dir(projectId);
             Path video = projects.file(projectId, "output", pr0.lastRender);
             Path srt = projects.file(projectId, "output", pr0.lastRender.replaceAll("\\.mp4$", ".srt"));
-            Path thumb = pr0.youtubeThumbnail == null ? null : projects.file(projectId, "output", pr0.youtubeThumbnail);
+            Path thumb = pr0.youtubeThumbnail == null || pr0.short_() ? null
+                    : projects.file(projectId, "output", pr0.youtubeThumbnail);
             if (thumb != null && !Files.exists(thumb)) thumb = null;
             Channel chan = channel(pr0);
             ctx.log("▶ Kênh: " + label(chan));
@@ -396,7 +440,7 @@ public class YoutubeService {
             claude.run(postPrompt(video.toAbsolutePath().toString(), thumb == null ? null : thumb.toAbsolutePath().toString(),
                             Files.exists(srt) ? srt.toAbsolutePath().toString() : null, pr0.youtubeTitle,
                             pr0.youtubeDescription == null ? "" : pr0.youtubeDescription,
-                            pr0.youtubeTags == null ? "" : pr0.youtubeTags, visibility, finalWhen, endScreen,
+                            pr0.youtubeTags == null ? "" : pr0.youtubeTags, visibility, finalWhen, finalEnd,
                             pr0.english()),
                     "You operate YouTube Studio in a browser for the channel owner, who asked for this upload and"
                             + " approved every step described. Work autonomously; never ask questions. Never solve"
@@ -459,7 +503,9 @@ public class YoutubeService {
         }
         p = projects.get(projectId);
         boolean hasThumb = p.youtubeThumbnail != null && Files.exists(projects.file(projectId, "output", p.youtubeThumbnail));
-        if (!hasThumb) {
+        if (p.short_()) {
+            ctx.log("  ✔ Short: không cần ảnh thu nhỏ, YouTube lấy một khung hình của video");
+        } else if (!hasThumb) {
             try {
                 JobSteps.run(jobs, ctx, "Vẽ ảnh thu nhỏ", () -> thumbnail(projectId), onStep);
             } catch (Exception e) {

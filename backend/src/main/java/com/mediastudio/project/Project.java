@@ -64,9 +64,30 @@ public class Project {
     public String niche = "history";
 
     /** The three kinds of post the user makes; one is confirmed before a new project is created. */
-    public static final java.util.Set<String> KINDS = java.util.Set.of("tiktok-slides", "tiktok-video", "youtube-video");
-    /** tiktok-slides (swipe photos 3:4), tiktok-video (narrated, under 3 minutes), youtube-video (long narrated); null = older project. */
+    public static final java.util.Set<String> KINDS = java.util.Set.of("tiktok-slides", "tiktok-video", "youtube-video",
+            "youtube-short");
+    /**
+     * tiktok-slides (swipe photos 3:4), tiktok-video (narrated, under 3 minutes), youtube-video (long narrated),
+     * youtube-short (a ~30-second narrated stick-figure explainer for YouTube Shorts); null = older project.
+     */
     public String kind;
+    /** Spoken length a YouTube Short aims at; YouTube counts a vertical video up to 3 minutes as a Short. */
+    public static final int SHORT_TARGET_SECONDS = 30;
+    public static final int SHORT_MAX_SECONDS = 180;
+
+    /** Whether a kind is posted on YouTube (else TikTok). */
+    public static boolean youtubeKind(String kind) {
+        return "youtube-video".equals(kind) || "youtube-short".equals(kind);
+    }
+
+    /** Whether this project goes to YouTube; older projects without a kind: English ones do. */
+    public boolean youtube() {
+        return kind == null ? english() : youtubeKind(kind);
+    }
+
+    public boolean short_() {
+        return "youtube-short".equals(kind);
+    }
 
     /** Narration language: "vi" (VieNeu voices) or "en" (English, Kokoro voices); scripts, subtitles and YouTube text follow it. */
     public static final java.util.Set<String> LANGUAGES = java.util.Set.of("vi", "en");
@@ -94,12 +115,16 @@ public class Project {
      * youtube-video = a long narrated explainer with subtitles at the bottom and crossfades.
      */
     public void applyKind(String k) {
-        if (!KINDS.contains(k)) throw new IllegalArgumentException("Hãy chọn loại bài: list ảnh TikTok, video TikTok hoặc video YouTube");
+        if (!KINDS.contains(k)) {
+            throw new IllegalArgumentException("Hãy chọn loại bài: list ảnh TikTok, video TikTok, video YouTube hoặc Short YouTube");
+        }
         kind = k;
         aspect = "9:16";
         switch (k) {
             case "tiktok-slides" -> { slides = true; scriptMode = true; slideRatio = "3:4"; }
             case "tiktok-video" -> { slides = false; scriptMode = false; }
+            // Short: words where the picture is calm (YouTube's buttons and title cover the bottom), quick cuts.
+            case "youtube-short" -> { slides = false; scriptMode = false; niche = "explainer"; crossfade = false; }
             default -> { slides = false; scriptMode = false; niche = "explainer"; textStyle = "bottom"; crossfade = true; }
         }
     }

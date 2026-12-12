@@ -9,6 +9,8 @@ const emit = defineEmits(['job', 'error', 'changed', 'reload'])
 const visibility = ref('PRIVATE')
 const scheduleAt = ref(nextEvening())
 const endScreen = ref(true)
+// A Short: no chapters, no custom thumbnail, no end screen.
+const isShort = computed(() => props.project.kind === 'youtube-short')
 const confirmPublic = ref(false)
 const channelId = ref(props.project.youtubeChannelId || null)
 
@@ -77,10 +79,10 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
 
 <template>
   <div class="panel">
-    <h3>5 · Đăng YouTube</h3>
+    <h3>5 · Đăng YouTube{{ isShort ? ' Shorts' : '' }}</h3>
 
     <button class="small" :disabled="busy" @click="call(() => api.youtubeMeta(project.id))">
-      <Icon name="sparkles" /> Claude viết tiêu đề, mô tả (có chương) & thẻ
+      <Icon name="sparkles" /> {{ isShort ? 'Claude viết tiêu đề, mô tả ngắn (#Shorts) & thẻ' : 'Claude viết tiêu đề, mô tả (có chương) & thẻ' }}
     </button>
 
     <label style="margin-top:8px">Tiêu đề · {{ titleLen }}/100</label>
@@ -95,6 +97,7 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
     <label>Thẻ (cách nhau dấu phẩy)</label>
     <input v-model="project.youtubeTags" @input="emit('changed')" placeholder="người tiền sử, kỷ băng hà, …" />
 
+    <template v-if="!isShort">
     <hr />
     <label>Ảnh thu nhỏ 1280×720</label>
     <textarea v-model="project.youtubeThumbPrompt" rows="3" @input="emit('changed')"
@@ -112,6 +115,7 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
       <button class="small" :disabled="!project.youtubeThumbnail" @click="reletter">Đổi chữ (giữ hình)</button>
     </div>
     <img v-if="thumbUrl" :src="thumbUrl" class="thumb" alt="Ảnh thu nhỏ YouTube" />
+    </template>
 
     <hr />
     <ChannelPicker v-model="channelId" platform="youtube" :language="project.language" />
@@ -121,7 +125,8 @@ const VIS_LABEL = Object.fromEntries(VIS.map((x) => [x.v, x.label]))
     </div>
     <div class="muted small">{{ VIS.find((o) => o.v === visibility).hint }}</div>
     <input v-if="visibility === 'SCHEDULE'" v-model="scheduleAt" placeholder="yyyy-MM-dd HH:mm" style="margin-top:6px" />
-    <label class="row chk"><input v-model="endScreen" type="checkbox" /> Thêm màn hình kết thúc (1 video + nút đăng ký)</label>
+    <label v-if="!isShort" class="row chk"><input v-model="endScreen" type="checkbox" /> Thêm màn hình kết thúc (1 video + nút đăng ký)</label>
+    <p v-else class="muted small">Short: không có ảnh thu nhỏ riêng và màn hình kết thúc; YouTube tự lấy một khung hình của video.</p>
     <label v-if="needsConfirm" class="row chk"><input v-model="confirmPublic" type="checkbox" />
       Tôi xác nhận {{ visibility === 'PUBLIC' ? 'công khai video ngay' : 'lên lịch công khai lúc ' + scheduleAt }}</label>
     <div class="muted small">

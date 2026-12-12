@@ -28,6 +28,8 @@ const sb = ref({ topic: '', scenes: 34, language: 'Vietnamese', style: '', chibi
 const MAX_SLIDE_SCENES = 34
 // Narrated TikTok video: 18 scenes ≈ 160 seconds (3-minute cap); explainers for YouTube have no limit.
 const MAX_VIDEO_SCENES = 18
+// YouTube Short: 7 scenes of one short sentence ≈ 30 seconds.
+const SHORT_SCENES = 7
 const NICHES = [
   { id: 'history', label: 'Lịch sử · chiến tranh', icon: 'flag', hint: 'Luôn 7 phần theo thứ tự: mở đầu gây tò mò, bối cảnh và nguyên nhân, lực lượng hai bên, diễn biến (dài nhất), kết quả, ý nghĩa, kết. Chỉ dùng sự kiện, số liệu, lời nói có thật trong sử sách, không giả sử, không bịa. Video có giọng kể khoảng 160 giây (18 cảnh); chuyện dài thì chia nhiều phần để kể đủ, không lược bỏ. List ảnh lướt tối đa 34 cảnh.',
     placeholder: 'VD: Trận Bạch Đằng năm 938, Ngô Quyền đánh quân Nam Hán' },
@@ -142,6 +144,8 @@ async function load() {
     sb.value.seriesPlan = project.value.seriesPlan || ''
     sb.value.scenes = Math.min(NICHE_SCENES[sb.value.niche] || 6,
       sb.value.slides ? MAX_SLIDE_SCENES : sb.value.niche === 'explainer' ? Infinity : MAX_VIDEO_SCENES)
+    // A YouTube Short: about 30 seconds, one short sentence per scene.
+    if (project.value.kind === 'youtube-short') sb.value.scenes = SHORT_SCENES
   } catch (e) {
     error.value = e.message
   }
