@@ -51,4 +51,30 @@ class TranslateTest {
         var j = new ObjectMapper().readTree("{\"scenes\":[]}");
         assertThrows(IllegalStateException.class, () -> TranslateService.apply(project(), j));
     }
+
+    @Test
+    void hostIsRenamedForTheEnglishChannel() throws Exception {
+        Project p = project();
+        p.scenes.get(0).narration = "Hãy cùng Que tìm hiểu.";
+        p.styleBible = "CHARACTERS: Que, a stick figure. Queens and Quebec stay.";
+        p.scenes.get(0).imagePrompt = "Characters: Que. Setting: a river.";
+        com.mediastudio.project.CharacterRef c = new com.mediastudio.project.CharacterRef();
+        c.name = "Que";
+        c.description = "Que wears a linen kilt";
+        p.characters.add(c);
+        assertEquals("Que", TranslateService.host(p, "Que"));
+        assertEquals("", TranslateService.host(p, "Tí"));
+
+        String named = TranslateService.prompt(p, "Que", "Pip");
+        assertTrue(named.contains("called \"Pip\" in the English version"));
+        String pick = TranslateService.prompt(p, "Que", "");
+        assertTrue(pick.contains("means nothing to English viewers"));
+        assertFalse(TranslateService.prompt(p, "Que", "Que").contains("host figure"));
+
+        TranslateService.renameHost(p, "Que", "Pip");
+        assertEquals("CHARACTERS: Pip, a stick figure. Queens and Quebec stay.", p.styleBible);
+        assertEquals("Characters: Pip. Setting: a river.", p.scenes.get(0).imagePrompt);
+        assertEquals("Pip", c.name);
+        assertEquals("Pip wears a linen kilt", c.description);
+    }
 }

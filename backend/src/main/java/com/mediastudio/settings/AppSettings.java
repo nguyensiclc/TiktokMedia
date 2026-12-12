@@ -136,9 +136,9 @@ public class AppSettings {
 
     public List<Channel> channelList() {
         if (channels != null && !channels.isEmpty()) return channels;
-        return List.of(new Channel(YT_VI, "youtube", youtubeChannel, "vi"),
-                new Channel(YT_EN, "youtube", youtubeChannelEn, "en"),
-                new Channel(TT_MAIN, "tiktok", "TikTok", "vi"));
+        return List.of(new Channel(YT_VI, "youtube", youtubeChannel, "vi", "Que"),
+                new Channel(YT_EN, "youtube", youtubeChannelEn, "en", ""),
+                new Channel(TT_MAIN, "tiktok", "TikTok", "vi", "Que"));
     }
 
     /**
@@ -162,9 +162,23 @@ public class AppSettings {
             c.name = c.name.trim();
             if (!"en".equals(c.language)) c.language = "vi";
             if (c.profileDir == null) c.profileDir = "";
+            c.host = c.host == null ? "" : c.host.trim();
             out.add(c);
         }
         channels = out;
+    }
+
+    /**
+     * Host-figure name for a project posted on this platform: its own channel's, else the default channel of its
+     * language. Empty when there is none (Claude then names one).
+     */
+    public String hostFor(String platform, String language, String channelId) {
+        try {
+            Channel c = channelFor(platform, language, channelId);
+            return c.host == null ? "" : c.host;
+        } catch (IllegalStateException e) {
+            return "";
+        }
     }
 
     public Channel channel(String id) {

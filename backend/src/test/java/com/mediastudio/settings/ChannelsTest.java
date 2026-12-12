@@ -1,5 +1,7 @@
 package com.mediastudio.settings;
 
+import com.mediastudio.agent.AgentPromptsAccess;
+
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -69,5 +71,20 @@ class ChannelsTest {
         s.channels = new ArrayList<>(List.of(new Channel("yt", "youtube", "Y", "vi")));
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> s.channelFor("tiktok", "vi", null));
         assertTrue(e.getMessage().contains("TikTok"));
+    }
+
+    @Test
+    void eachChannelHasItsOwnHost() {
+        AppSettings s = new AppSettings();
+        assertEquals("Que", s.hostFor("youtube", "vi", null));
+        assertEquals("", s.hostFor("youtube", "en", null));
+        s.channels = new java.util.ArrayList<>(s.channelList());
+        s.channels.get(1).host = " Pip ";
+        s.normalizeChannels();
+        assertEquals("Pip", s.hostFor("youtube", "en", null));
+        assertEquals("Pip", s.hostFor("youtube", "vi", "youtube-en"));
+        assertTrue(AgentPromptsAccess.rule("Pip", true).contains("always called \"Pip\""));
+        assertTrue(AgentPromptsAccess.rule("", true).contains("never \"Que\""));
+        assertEquals("", AgentPromptsAccess.rule("", false));
     }
 }
