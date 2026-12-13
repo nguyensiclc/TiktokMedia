@@ -72,6 +72,14 @@ public class AgentService {
      * A warning for the job log when narration lines are too long for a ~160-second video, or null when they fit:
      * names the scenes over {@link #MAX_NARRATION_WORDS} words and the estimated length.
      */
+    /** Key words of a scene, given as a string or a list of strings ("4 cows" / ["4 cows", "manure"]); null when none. */
+    public static String emphasis(JsonNode n) {
+        List<String> words = new ArrayList<>();
+        if (n.isArray()) n.forEach(x -> { if (!x.asText("").isBlank()) words.add(x.asText().strip()); });
+        else if (!n.asText("").isBlank()) words.add(n.asText().strip());
+        return words.isEmpty() ? null : String.join(", ", words);
+    }
+
     static String longNarrationWarning(List<Scene> scenes) {
         List<Integer> longOnes = new ArrayList<>();
         int total = 0;
@@ -284,6 +292,7 @@ public class AgentService {
                 Scene s = new Scene();
                 s.narration = n.path("narration").asText("");
                 s.imagePrompt = n.path("imagePrompt").asText("");
+                s.emphasis = emphasis(n.path("emphasis"));
                 List<com.mediastudio.render.SfxCue> sfx = new ArrayList<>();
                 n.path("sfx").forEach(k -> sfx.add(com.mediastudio.render.SfxCue.of(k)));
                 s.sfx = com.mediastudio.render.SfxLibrary.cleanCues(sfx);
@@ -461,6 +470,7 @@ public class AgentService {
                         long size = Files.size(f);
                         if (size > 0 && lastSize.getOrDefault(sid, -1L) == size && isImage(f)) {
                             String name = f.getFileName().toString();
+                            GeminiWatermark.cleanFile(f); // drop the ✦ mark
                             projects.mutate(projectId, pr -> {
                                 Scene x = pr.scene(sid);
                                 x.mediaFile = name;
@@ -780,6 +790,7 @@ public class AgentService {
         if ("flow".equals(type)) rememberFlowProject(projectId, flowResult, ctx);
 
         Path saved = locate(dir, target, downloads, started, ctx);
+        if ("flow".equals(type)) GeminiWatermark.cleanFile(saved); // drop the ✦ mark
         String name = saved.getFileName().toString();
         projects.mutate(projectId, pr -> {
             Scene x = pr.scene(sceneId);

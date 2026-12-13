@@ -10,8 +10,29 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class SfxTest {
+
+    @Test
+    void builtInSoundsAreKnownKinds() {
+        assertTrue(SfxLibrary.KEYS.containsAll(SfxLibrary.BUILTIN.keySet()));
+        assertTrue(SfxLibrary.KEYS.containsAll(List.of("whoosh", "hit", "cow", "rain", "blizzard", "wolf_howl")));
+    }
+
+    @Test
+    void everyKindBelongsToAKnownGroupAndEveryGroupHasKinds() {
+        var groups = SfxLibrary.GROUPS.stream().map(SfxLibrary.Group::key).toList();
+        for (SfxLibrary.Kind k : SfxLibrary.KINDS) assertTrue(groups.contains(k.group()), k.key());
+        for (String g : groups) assertTrue(SfxLibrary.KINDS.stream().anyMatch(k -> k.group().equals(g)), g);
+        assertEquals(SfxLibrary.KINDS.size(), SfxLibrary.KEYS.size(), "keys are unique");
+        assertTrue(SfxLibrary.promptList().contains("Animals:"));
+        assertTrue(SfxLibrary.ambient("cow") && SfxLibrary.ambient("rain") && SfxLibrary.ambient("night"));
+        assertFalse(SfxLibrary.ambient("hit") || SfxLibrary.ambient("sword_clash") || SfxLibrary.ambient("shout_charge"));
+        assertFalse(SfxLibrary.loops("cow"), "an animal call is never repeated");
+        assertTrue(SfxLibrary.loops("rain") && SfxLibrary.loops("wind"));
+        assertEquals("cow", SfxLibrary.keyOf(java.nio.file.Path.of("/x/sfx/cow.mp3")));
+    }
 
     @Test
     void cleanKeepsKnownKeysOnceAndAtMostTwo() {
@@ -55,6 +76,14 @@ class SfxTest {
         assertEquals(0, SfxCue.start(n, "không có trong lời", 7.0));
         assertEquals(0, SfxCue.start(n, null, 7.0));
         assertEquals(0, SfxCue.start(n, "kỵ binh", 7.0));
+    }
+
+    @Test
+    void aSoundRunningOnIntoTheNextSceneIsCutWithoutFades() {
+        String head = RenderService.sfxGraph(List.of(new RenderService.SfxPart(2, 0.5, 3.0, 2.0, 0, true, false)));
+        assertTrue(head.contains("afade=t=in") && !head.contains("afade=t=out"), head);
+        String tail = RenderService.sfxGraph(List.of(new RenderService.SfxPart(2, 0.5, 0, 4.0, 2.0, false, true)));
+        assertTrue(tail.contains("atrim=2.000:6.000") && !tail.contains("afade=t=in") && tail.contains("afade=t=out"), tail);
     }
 
     @Test

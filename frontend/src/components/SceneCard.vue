@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { fileUrl, isVideo } from '../api'
-import { sfxKinds, loadSfxKinds, SFX_PER_SCENE } from '../sfx'
+import { sfxKinds, sfxGroups, byGroup, loadSfxKinds, SFX_PER_SCENE } from '../sfx'
 import { silent, leadOf, holdOf, MAX_PAUSE } from '../timing'
 
 const props = defineProps({
@@ -137,7 +137,9 @@ function removeSfx(key) {
         <span v-if="!sfx.length" class="muted">không có</span>
         <select v-if="sfx.length < SFX_PER_SCENE && addable.length" class="add" aria-label="Thêm tiếng hiệu ứng" @change="addSfx">
           <option value="">+ Thêm tiếng…</option>
-          <option v-for="k in addable" :key="k.key" :value="k.key">{{ k.label }}{{ k.file ? '' : ' (chưa có file)' }}</option>
+          <optgroup v-for="g in byGroup(sfxGroups, addable)" :key="g.key" :label="g.label">
+            <option v-for="k in g.kinds" :key="k.key" :value="k.key">{{ k.label }}{{ k.file ? '' : ' (chưa có file)' }}</option>
+          </optgroup>
         </select>
         <select v-if="sfx.length" class="add" aria-label="Độ to tiếng hiệu ứng của cảnh" title="Độ to tiếng hiệu ứng của cảnh này"
                 :value="scene.sfxLevel || ''" @change="setSfxLevel">

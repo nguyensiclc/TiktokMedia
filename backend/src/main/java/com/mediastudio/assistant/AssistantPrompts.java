@@ -153,7 +153,7 @@ final class AssistantPrompts {
             MÔ HÌNH DỮ LIỆU
             Project {id, name, aspect "9:16"|"16:9"|"1:1", niche "history"|"story"|"explainer", topic, styleBible,
               scenes:[Scene], scriptMode, voiceScript (giọng đọc + hiện lời trên hình, mặc định true), \
-              textStyle "calm" (cả lời cảnh ở vùng ít chi tiết, mặc định) | "bottom" (phụ đề từng câu ngắn ở giữa phía dưới, chạy theo giọng), \
+              textStyle "calm" (cả lời cảnh ở vùng ít chi tiết, mặc định) | "bottom" (phụ đề từng câu ngắn ở giữa phía dưới, chạy theo giọng) | "bold" (chữ to đậm viền đen không hộp nền, số và từ khoá "emphasis" của cảnh tô vàng; mặc định của Short), \
               crossfade (true = các cảnh chuyển mờ dần vào nhau thay vì cắt thẳng), voice (giọng của dự án; null = mặc định Cài đặt), voiceSpeed (0.5–2), \
               musicFile, musicVolume, lastRender, slideFiles, slidesZip,
               coverTitle, coverTeaser, tiktokTitle, tiktokCaption, characters:[{id,name,description,file}], sources:[file],
@@ -291,7 +291,7 @@ final class AssistantPrompts {
             1) GET /api/channels → POST /api/projects {name: X, kind: loại anh đã chọn, channelId: kênh đã duyệt}  \
             2) POST storyboard {topic:X, niche phù hợp, scenes, slides: true nếu list ảnh / false nếu video}  → wait_job
             2b) Video giải thích dài: PUT dự án {…, textStyle:"bottom", crossfade:true, scriptMode:false} (Short YouTube thì \
-            KHÔNG đổi: giữ chữ ở chỗ hình thoáng, không chuyển cảnh mờ); \
+            KHÔNG đổi: giữ textStyle "bold" chữ đậm ở chỗ hình thoáng, không chuyển cảnh mờ); \
             POST characters/portraits {} → wait_job
             3) POST flow-gen {onlyMissing:true} → wait_job (có thể lâu, chờ nhiều lần)
             3b) Video có giọng kể (scriptMode:false): POST voice {} → wait_job

@@ -30,6 +30,9 @@ export const api = {
   deleteProject: (id) => api.del(`/api/projects/${id}`),
 
   storyboard: (id, body) => api.post(`/api/projects/${id}/storyboard`, body),
+  teardownTemplates: () => api.get('/api/teardown/templates'),
+  teardownStoryboard: (id, template, scenes) => api.post(`/api/projects/${id}/teardown/storyboard`, { template, scenes }),
+  teardownMedia: (id) => api.post(`/api/projects/${id}/teardown/media`),
   flow: (id, sceneId, mediaType) => api.post(`/api/projects/${id}/scenes/${sceneId}/flow`, { mediaType }),
   flowAll: (id, mediaType = 'image', onlyMissing = true) => api.post(`/api/projects/${id}/flow-all`, { mediaType, onlyMissing }),
   canva: (id, sceneId) => api.post(`/api/projects/${id}/scenes/${sceneId}/canva`),
@@ -80,6 +83,7 @@ export const api = {
   deleteMusic: (id) => api.del(`/api/projects/${id}/music`),
   // Sound-effect library (swords, horses, drums…): one file per kind, shared by every project.
   sfxList: () => api.get('/api/sfx'),
+  sfxGroups: () => api.get('/api/sfx/groups'),
   sfxUpload: (key, file) => {
     const f = new FormData()
     f.append('file', file)
