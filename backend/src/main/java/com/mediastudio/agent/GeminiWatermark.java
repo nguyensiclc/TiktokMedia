@@ -21,8 +21,21 @@ public final class GeminiWatermark {
 
     static final int SIZE = 72;   // mask box, centred on the sparkle
     static final int OFFSET = 97; // centre distance from the right / bottom edge
-    private static final String RESOURCE = "/gemini-sparkle-alpha.png";
-    private static volatile float[][] mask;
+    /** The newer, stronger and slightly bigger mark sits 128 px from the edges and has its own mask. */
+    static final int OFFSET_768 = 128;
+    private static final String RESOURCE = "/gemini-sparkle-alpha.png", RESOURCE_768 = "/gemini-sparkle-alpha-768.png";
+    private static volatile float[][] mask, mask768;
+
+    /** Cleans a picture file saved from Google Flow in place; a video or a picture without the mark is left alone. */
+    public static void cleanFile(Path f) {
+        String n = f.getFileName().toString().toLowerCase();
+        if (!(n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".webp"))) return;
+        try {
+            byte[] in = Files.readAllBytes(f), out = clean(in);
+            if (out != in) Files.write(f, out);
+        } catch (IOException ignored) {
+        }
+    }
 
     /** For pictures downloaded from Google Flow: the cleaned image bytes in the same format, or the input. */
     public static byte[] clean(byte[] data) {
@@ -53,22 +66,35 @@ public final class GeminiWatermark {
 
     /** Reverses the blend in place. @return false when the picture does not carry the mark */
     static boolean remove(BufferedImage img, boolean fromFlow) throws IOException {
-        float[][] a = mask();
-        int bx = img.getWidth() - OFFSET - SIZE / 2, by = img.getHeight() - OFFSET - SIZE / 2;
-        // the mark can sit a pixel or two off: use the placement where reversing it works best
-        double best = Double.MAX_VALUE;
-        int x0 = bx, y0 = by;
-        for (int dy = -3; dy <= 3; dy++) {
-            for (int dx = -3; dx <= 3; dx++) {
-                int x = bx + dx, y = by + dy;
-                if (x < 0 || y < 0 || x + SIZE > img.getWidth() || y + SIZE > img.getHeight()) continue;
-                double r = edgeRatio(img, a, x, y);
-                if (r < best) { best = r; x0 = x; y0 = y; }
+        // two marks are known: the older one 97 px from the edges, and a stronger one 128 px in (Flow, late 2026);
+        // the mark can also sit a pixel or two off: use the mask and placement where reversing it works best
+        // On dark, busy corners the wrong mask can fit the outline test better, so each mask's best placement is
+        // found on its own; among those that pass, the one with the brightest lift wins (the mark is white: the
+        // real one always brightens what is under it, a wrong placement does not).
+        double limit = fromFlow ? 1.3 : 0.8, bestLift = -Double.MAX_VALUE;
+        int x0 = -1, y0 = -1;
+        float[][] a = null;
+        for (int v = 0; v < 2; v++) {
+            float[][] m = v == 0 ? mask() : mask768();
+            int off = v == 0 ? OFFSET : OFFSET_768;
+            int bx = img.getWidth() - off - SIZE / 2, by = img.getHeight() - off - SIZE / 2;
+            double vb = Double.MAX_VALUE;
+            int vx = -1, vy = -1;
+            for (int dy = -3; dy <= 3; dy++) {
+                for (int dx = -3; dx <= 3; dx++) {
+                    int x = bx + dx, y = by + dy;
+                    if (x < 0 || y < 0 || x + SIZE > img.getWidth() || y + SIZE > img.getHeight()) continue;
+                    double r = edgeRatio(img, m, x, y);
+                    if (r < vb) { vb = r; vx = x; vy = y; }
+                }
             }
+            // Flow pictures always carry the mark, so a lenient limit is used (on light, busy corners the outline
+            // test is weak: 0.84-1.17 for real marks). Pictures from elsewhere measured 1.16-5.8 with no mark.
+            if (vx < 0 || !(vb < limit)) continue;
+            double lift = lift(img, m, vx, vy);
+            if (lift > bestLift) { bestLift = lift; x0 = vx; y0 = vy; a = m; }
         }
-        // Flow pictures always carry the mark, so a lenient limit is used (on light, busy corners the outline
-        // test is weak: 0.84-1.17 for real marks). Pictures from elsewhere measured 1.16-5.8 with no mark.
-        if (!(best < (fromFlow ? 1.3 : 0.8))) return false;
+        if (x0 < 0) return false;
         for (int y = 0; y < SIZE; y++) {
             for (int x = 0; x < SIZE; x++) {
                 float al = a[y][x];
@@ -79,7 +105,69 @@ public final class GeminiWatermark {
                 img.setRGB(x0 + x, y0 + y, (p & 0xff000000) | (r << 16) | (g << 8) | b);
             }
         }
+        // A picture made from a marked reference picture can carry a second sparkle painted into the picture itself:
+        // that one is not a blend, so it cannot be reversed. If the spot is still clearly brighter, fill it from
+        // its surroundings instead.
+        if (fromFlow && lift(img, a, x0, y0) > RESIDUAL_LIFT) fill(img, a, x0, y0);
         return true;
+    }
+
+    /** Brightness left under the mask after reversing (in levels of 255) that means a painted-in sparkle remains. */
+    static final double RESIDUAL_LIFT = 20;
+
+    /** Paints over the mask's shape (grown by 2 px) by smoothing in the colours around it. */
+    static void fill(BufferedImage img, float[][] a, int x0, int y0) {
+        boolean[][] hole = new boolean[SIZE][SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (a[y][x] <= 0.02f) continue;
+                for (int dy = -2; dy <= 2; dy++) {
+                    for (int dx = -2; dx <= 2; dx++) {
+                        int yy = y + dy, xx = x + dx;
+                        if (yy > 0 && xx > 0 && yy < SIZE - 1 && xx < SIZE - 1) hole[yy][xx] = true;
+                    }
+                }
+            }
+        }
+        double[][][] c = new double[3][SIZE][SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int p = img.getRGB(x0 + x, y0 + y);
+                for (int k = 0; k < 3; k++) c[k][y][x] = (p >> (16 - 8 * k)) & 255;
+            }
+        }
+        for (int it = 0; it < 400; it++) {
+            for (int y = 1; y < SIZE - 1; y++) {
+                for (int x = 1; x < SIZE - 1; x++) {
+                    if (!hole[y][x]) continue;
+                    for (int k = 0; k < 3; k++) {
+                        c[k][y][x] = (c[k][y - 1][x] + c[k][y + 1][x] + c[k][y][x - 1] + c[k][y][x + 1]) / 4;
+                    }
+                }
+            }
+        }
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (!hole[y][x]) continue;
+                int p = img.getRGB(x0 + x, y0 + y);
+                int r = (int) Math.round(c[0][y][x]), g = (int) Math.round(c[1][y][x]), b = (int) Math.round(c[2][y][x]);
+                img.setRGB(x0 + x, y0 + y, (p & 0xff000000) | (r << 16) | (g << 8) | b);
+            }
+        }
+    }
+
+    /** Mean brightness under the mask's solid part minus the mean around it, in the box at (x0, y0). */
+    static double lift(BufferedImage img, float[][] a, int x0, int y0) {
+        double in = 0, out = 0;
+        int ni = 0, no = 0;
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                int p = img.getRGB(x0 + x, y0 + y);
+                double l = 0.299 * ((p >> 16) & 255) + 0.587 * ((p >> 8) & 255) + 0.114 * (p & 255);
+                if (a[y][x] > 0.15f) { in += l; ni++; } else if (a[y][x] < 0.01f) { out += l; no++; }
+            }
+        }
+        return ni == 0 || no == 0 ? 0 : in / ni - out / no;
     }
 
     private static int fix(int seen, float al, float k) {
@@ -116,14 +204,22 @@ public final class GeminiWatermark {
 
     private static float[][] mask() throws IOException {
         float[][] m = mask;
-        if (m != null) return m;
-        try (InputStream in = GeminiWatermark.class.getResourceAsStream(RESOURCE)) {
-            if (in == null) throw new IOException("thiếu " + RESOURCE);
+        return m != null ? m : (mask = load(RESOURCE));
+    }
+
+    private static float[][] mask768() throws IOException {
+        float[][] m = mask768;
+        return m != null ? m : (mask768 = load(RESOURCE_768));
+    }
+
+    private static float[][] load(String resource) throws IOException {
+        try (InputStream in = GeminiWatermark.class.getResourceAsStream(resource)) {
+            if (in == null) throw new IOException("thiếu " + resource);
             BufferedImage im = ImageIO.read(in);
-            m = new float[SIZE][SIZE];
+            float[][] m = new float[SIZE][SIZE];
             for (int y = 0; y < SIZE; y++) for (int x = 0; x < SIZE; x++) m[y][x] = im.getRaster().getSample(x, y, 0) / 255f;
+            return m;
         }
-        return mask = m;
     }
 
     private static BufferedImage rgb(BufferedImage img) {

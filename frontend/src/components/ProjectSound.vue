@@ -103,13 +103,17 @@ async function remove() {
     <div v-if="project.scriptMode || project.voiceScript !== false" class="field" style="margin:10px 0 0">
       <label>Kiểu chữ trên video</label>
       <div class="modes">
-        <label class="mode" :class="{ on: project.textStyle !== 'bottom' }">
-          <input type="radio" :checked="project.textStyle !== 'bottom'" @change="project.textStyle = 'calm'; emit('changed')" />
+        <label class="mode" :class="{ on: project.textStyle !== 'bottom' && project.textStyle !== 'bold' }">
+          <input type="radio" :checked="project.textStyle !== 'bottom' && project.textStyle !== 'bold'" @change="project.textStyle = 'calm'; emit('changed')" />
           <span><strong>Cả đoạn ở chỗ trống</strong><br /><span class="muted small">Lời của cảnh hiện một lần, ở vùng ít chi tiết nhất của hình</span></span>
         </label>
         <label class="mode" :class="{ on: project.textStyle === 'bottom' }">
           <input type="radio" :checked="project.textStyle === 'bottom'" @change="project.textStyle = 'bottom'; emit('changed')" />
           <span><strong>Phụ đề dưới đáy</strong><br /><span class="muted small">Từng câu ngắn, một dòng ở giữa phía dưới, chạy theo giọng đọc (file .srt cũng chia theo câu)</span></span>
+        </label>
+        <label class="mode" :class="{ on: project.textStyle === 'bold' }">
+          <input type="radio" :checked="project.textStyle === 'bold'" @change="project.textStyle = 'bold'; emit('changed')" />
+          <span><strong>Chữ đậm Shorts</strong><br /><span class="muted small">Chữ to đậm viền đen, không hộp nền, ở chỗ trống; số và từ khoá tô vàng</span></span>
         </label>
       </div>
     </div>

@@ -16,6 +16,7 @@ class YoutubeShortTest {
         assertEquals("explainer", p.niche);
         assertFalse(p.slides);
         assertFalse(p.crossfade);
+        assertTrue(p.boldText(), "Shorts get the bold caption style");
         assertTrue(p.youtube());
         assertTrue(p.short_());
         assertTrue(Project.youtubeKind("youtube-short"));
@@ -30,6 +31,9 @@ class YoutubeShortTest {
         assertTrue(vi.contains("ONE IDEA ONLY"));
         assertTrue(vi.contains("No list"));
         assertTrue(vi.contains("No wordless scenes"));
+        assertTrue(vi.contains("At most 2 sounds in the whole Short"), "sounds are rare in a Short");
+        assertTrue(vi.contains("KNOWLEDGE FIRST"), "every scene teaches a fact");
+        assertTrue(vi.contains("\"emphasis\""), "each scene names its key words");
         assertTrue(AgentPromptsAccess.shortRules(7, true).contains("about 70 words"));
     }
 
@@ -53,5 +57,13 @@ class YoutubeShortTest {
         p.applyLanguage("en");
         assertTrue(YoutubeService.shortMetaPrompt(p, "Time Travel with Que", "1. [0:00] Why?", "0:30")
                 .contains("Audience: viewers in the United States"));
+    }
+
+    @Test
+    void keyWordsAreReadAsAStringOrAList() throws Exception {
+        var m = new com.fasterxml.jackson.databind.ObjectMapper();
+        assertEquals("4 cows, manure", com.mediastudio.agent.AgentServiceAccess.emphasis(m.readTree("[\"4 cows\", \" manure \"]")));
+        assertEquals("ammonia", com.mediastudio.agent.AgentServiceAccess.emphasis(m.readTree("\"ammonia\"")));
+        assertNull(com.mediastudio.agent.AgentServiceAccess.emphasis(m.readTree("[]")));
     }
 }

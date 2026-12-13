@@ -1,0 +1,41 @@
+{
+  "id": "yale-lock",
+  "name": { "vi": "Ổ khoá chốt lò xo (Yale, 1865)", "en": "Pin tumbler lock (Yale, 1865)" },
+  "object": "pin tumbler cylinder lock",
+  "year": 1865,
+  "patent": {
+    "number": "US 48,475",
+    "title": "Improvement in Locks",
+    "inventor": "Linus Yale Jr.",
+    "date": "1865-06-27",
+    "source": "https://patents.google.com/patent/US48475A/en",
+    "file": "patent.png",
+    "page": { "fx": 0.463, "fy": 0.258, "zoom": 1.5 },
+    "figure": { "crop": [850, 935, 640, 480], "rotate": true, "fx": 0.37, "fy": 0.354, "zoom": 1.8 }
+  },
+  "facts": [
+    "Linus Yale Jr. patented his cylinder lock with a small flat key in 1861 and improved it in US patent 48,475, dated June 27, 1865.",
+    "His father, Linus Yale Sr., had built a pin tumbler lock for bank doors around 1848.",
+    "Inside the lock, a turning cylinder called the plug sits in a fixed housing; the thin gap between them is the shear line.",
+    "Each pin stack has a lower key pin and an upper driver pin, pushed down by a small spring.",
+    "With no key, the driver pins cross the shear line and block the plug from turning.",
+    "The key's cuts lift each stack to a different height; only when every gap between key pin and driver pin sits exactly at the shear line can the plug turn.",
+    "If one cut is wrong by a fraction of a millimetre, that single pin stack still blocks the plug.",
+    "Key pins come in different lengths, which is why each lock needs its own key: five pins with several cut depths give thousands of combinations.",
+    "In 1868 Yale co-founded a lock company with Henry Towne; the pin tumbler design is still the most common lock on front doors today.",
+    "Wooden pin locks were already used about 4,000 years ago in ancient Egypt and Mesopotamia; Yale's version made the idea small, metal and pocket-sized."
+  ],
+  "shots": [
+    { "id": "explode", "seconds": 6, "shows": "the closed brass lock turns slowly, then comes apart: housing, plug, five pin stacks and springs float apart in the air" },
+    { "id": "nokey", "seconds": 5, "shows": "cutaway of the lock with no key: springs push the blue driver pins down across the glowing shear line, blocking the plug" },
+    { "id": "keyin", "seconds": 6, "shows": "cutaway: the right key slides in and lifts every pin stack until each gap between red key pin and blue driver pin sits on the glowing shear line" },
+    { "id": "turn", "seconds": 5, "shows": "the shear line glows, then the plug with the key turns 90 degrees: the lock opens" },
+    { "id": "wrong", "seconds": 6.7, "shows": "cutaway: a wrong key with one shallow cut slides in; the third pin stack stays across the shear line and the plug only shakes" },
+    { "id": "assemble", "seconds": 6, "from": "explode", "reverse": true, "shows": "all the parts fly back together into the closed lock" }
+  ],
+  "flowIdeas": [
+    "close-up of a hand turning a brass key in an old wooden front door, warm evening light",
+    "a 1860s American locksmith workshop, brass lock parts and hand tools on a wooden bench, oil lamp light",
+    "an ancient Egyptian wooden pin lock with a large wooden key on a temple doorway, torch light"
+  ]
+}

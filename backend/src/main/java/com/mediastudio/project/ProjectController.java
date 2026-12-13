@@ -120,6 +120,7 @@ public class ProjectController {
                 if (in.lead != null) s.lead = Scene.pause(in.lead);
                 if (in.hold != null) s.hold = Scene.pause(in.hold);
                 if (in.sfx != null) s.sfx = com.mediastudio.render.SfxLibrary.cleanCues(in.sfx);
+                if (in.emphasis != null) s.emphasis = in.emphasis.isBlank() ? null : in.emphasis.strip();
                 s.sfxLevel = com.mediastudio.render.SfxLibrary.cleanLevel(in.sfxLevel);
                 next.add(s);
             }

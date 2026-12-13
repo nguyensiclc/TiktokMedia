@@ -22,7 +22,7 @@ final class ScriptOverlay {
     private ScriptOverlay() {}
 
     /** Bump when the look/placement of the text changes, so cached overlays and segments are rebuilt. */
-    static final int VERSION = 5;
+    static final int VERSION = 7;
 
     private static final String[] FONTS = {"Segoe UI Semibold", "Segoe UI", "Arial", "Tahoma", "Verdana", "SansSerif"};
 
@@ -117,6 +117,118 @@ final class ScriptOverlay {
         }
         g.dispose();
         ImageIO.write(img, "png", out.toFile());
+    }
+
+    /** Yellow of the highlighted words in the bold style. */
+    static final Color HIGHLIGHT = new Color(255, 210, 30);
+
+    /**
+     * The "bold" style of Shorts: small bold white words with a black outline and a drop shadow (no shade box), in a
+     * low strip near the bottom (just above the player's title and buttons) so they never cover the picture; the key
+     * words and every number in yellow.
+     * @param emphasis words of the text to highlight (any case), or null
+     */
+    /** Bold captions end here (fraction of the height): above the Shorts title, channel name and buttons. */
+    static final double BOLD_BOTTOM = 0.79;
+    /** Bold caption letter size, as a fraction of the short side. */
+    static final double BOLD_SIZE = 0.042;
+
+    static void renderBold(String text, String emphasis, int w, int h, BufferedImage frame, Path out) throws IOException {
+        System.setProperty("java.awt.headless", "true");
+        text = Normalizer.normalize(text.trim(), Normalizer.Form.NFC);
+        Font base = pickFont(text);
+        BufferedImage img = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        FontRenderContext frc = g.getFontRenderContext();
+
+        boolean portrait = h > w * 1.2;
+        double zoneBottom = portrait ? BOLD_BOTTOM : 0.92;
+        double maxWidth = w * (portrait ? 2 * (PhoneSafeArea.RIGHT - 0.5) : 0.80);
+
+        // Small: ~4% of the short side, smaller still when the block would take more than 12% of the height.
+        float size = Math.round(Math.min(w, h) * BOLD_SIZE);
+        List<String> lines;
+        Font font;
+        double lineH;
+        while (true) {
+            font = base.deriveFont(Font.BOLD, size);
+            lines = wrap(text, font, frc, maxWidth);
+            lineH = font.getSize2D() * 1.22;
+            if (lines.size() * lineH <= h * 0.12 || size <= Math.min(w, h) * 0.032) break;
+            size -= 2;
+        }
+        double blockH = lines.size() * lineH;
+        double pad = size * 0.6;
+        double yTop = h * zoneBottom - pad - blockH;
+
+        // Which words of the whole text are yellow: numbers, and every run of words that is a key phrase.
+        boolean[] yellow = highlights(text, emphasis);
+        int wi = 0;
+        float outline = size / 4.2f;
+        Font f = font;
+        double space = width(f, frc, " ");
+        double y = yTop;
+        for (String line : lines) {
+            String[] words = line.split(" ");
+            double lw = width(f, frc, line);
+            double x = (w - lw) / 2;
+            double baseline = y + f.getSize2D();
+            for (String word : words) {
+                GlyphVector gv = f.createGlyphVector(frc, word);
+                Shape sh = gv.getOutline((float) x, (float) baseline);
+                // drop shadow, then the outline, then the letters
+                Shape shadow = AffineTransform.getTranslateInstance(size * 0.06, size * 0.08).createTransformedShape(sh);
+                g.setStroke(new BasicStroke(outline, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.setColor(new Color(0, 0, 0, 110));
+                g.draw(shadow);
+                g.fill(shadow);
+                g.setColor(Color.BLACK);
+                g.draw(sh);
+                boolean hi = wi < yellow.length && yellow[wi];
+                wi++;
+                g.setColor(hi ? HIGHLIGHT : Color.WHITE);
+                g.fill(sh);
+                x += gv.getLogicalBounds().getWidth() + space;
+            }
+            y += lineH;
+        }
+        g.dispose();
+        ImageIO.write(img, "png", out.toFile());
+    }
+
+    /**
+     * For each word of the text (split on spaces), whether it is drawn yellow: it holds a digit, or it is part of a
+     * key phrase found as a whole run of words ("in beer" marks "in" only where "beer" follows it).
+     * @param emphasis key phrases separated by commas or semicolons, or null
+     */
+    static boolean[] highlights(String text, String emphasis) {
+        String[] words = text.trim().split("\\s+");
+        boolean[] out = new boolean[words.length];
+        String[] norms = new String[words.length];
+        for (int i = 0; i < words.length; i++) {
+            norms[i] = norm(words[i]);
+            out[i] = words[i].chars().anyMatch(Character::isDigit);
+        }
+        if (emphasis == null) return out;
+        for (String phrase : emphasis.split("[,;]")) {
+            String[] k = java.util.Arrays.stream(phrase.trim().split("\\s+")).map(ScriptOverlay::norm)
+                    .filter(x -> !x.isEmpty()).toArray(String[]::new);
+            if (k.length == 0) continue;
+            for (int i = 0; i + k.length <= words.length; i++) {
+                boolean hit = true;
+                for (int j = 0; j < k.length && hit; j++) hit = norms[i + j].equals(k[j]);
+                if (hit) for (int j = 0; j < k.length; j++) out[i + j] = true;
+            }
+        }
+        return out;
+    }
+
+    /** A word without the punctuation around it, lower case, to match key words. */
+    static String norm(String word) {
+        return word.replaceAll("^[^\\p{L}\\p{N}]+|[^\\p{L}\\p{N}°]+$", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     /** Paints a blurred rounded rectangle (soft shade) around the text block onto g. */

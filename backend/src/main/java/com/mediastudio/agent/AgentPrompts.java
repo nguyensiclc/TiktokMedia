@@ -362,7 +362,8 @@ final class AgentPrompts {
                 + " scene's narration. Give each scene object \"sfx\": a list of 0 to "
                 + com.mediastudio.render.SfxLibrary.MAX_PER_SCENE + " cues {\"key\": one key from the list below,"
                 + " \"at\": 2 to 4 words copied EXACTLY from this scene's narration where the sound starts,"
-                + " \"length\": seconds it plays, 2 to 5}, and for a scene with sounds \"sfxLevel\": \"soft\" (calm,"
+                + " \"length\": seconds it plays: 2 to 4 for a hit, a clash or a shout; 5 to 8 for an animal, the weather"
+                + " or a place, which set the scene (it may run on into the next scene)}, and for a scene with sounds \"sfxLevel\": \"soft\" (calm,"
                 + " distant), \"normal\" or \"loud\" (the fighting itself, a charge, the climax)."
                 + " Match the era: no cannon, explosion, gunfire or aircraft before gunpowder weapons existed in that war."
                 + " Example: \"sfx\": [{\"key\": \"shout_charge\", \"at\": \"xông thẳng vào\", \"length\": 3},"
@@ -821,7 +822,17 @@ final class AgentPrompts {
                   - No list: never "first", "second", "also", "another trick", "plus", and never a new topic.
                   - One continuous mini-story: the host stays in the same place and situation across the scenes,
                     doing what the narration explains, so the pictures flow like one moment.
-                  - Still TRUE FACTS (check the numbers in the research) and PERIOD ACCURACY, still sound effects.
+                  - KNOWLEDGE FIRST: the viewer must come away knowing something real. Every scene teaches one
+                    concrete fact (a number, a name, a date, a place, how it works); no scene is only a joke, a
+                    reaction or filler. Humor may flavor a fact, never replace it. The PAYOFF states the takeaway.
+                  - Still TRUE FACTS (check the numbers in the research) and PERIOD ACCURACY.
+                  - SOUND (overrides the "about 1 scene in 3" rule): sounds are rare, the voice carries the video.
+                    At most 2 sounds in the whole Short: the TWIST scene gets "hit", cued on its first words; and at
+                    most one more, only where the narration names the sound itself (an animal's call → cow,
+                    horse_neigh, wolf_howl…; a storm → its weather sound). Every other scene gets "sfx": [].
+                    Never crowd, market, river, waves or other background ambience, and never "whoosh".
+                  - KEY WORDS: give every scene object "emphasis": the 1-3 words of ITS narration that carry the point
+                    (copied exactly, e.g. "4 cows", "manure", "minus 22°F"). They are drawn in yellow on the video.
                   - No wordless scenes, no "lead" or "hold": every scene has narration and the video never pauses.
                 """.formatted(com.mediastudio.project.Project.SHORT_TARGET_SECONDS, words, scenes)
                 + (english ? US_AUDIENCE : "");

@@ -28,6 +28,12 @@ public class SfxController {
         return library.list();
     }
 
+    /** Topic groups in display order: [{key, label}]. */
+    @GetMapping("/groups")
+    public List<SfxLibrary.Group> groups() {
+        return SfxLibrary.GROUPS;
+    }
+
     /** multipart: file — stores (or replaces) the sound of this kind. */
     @PostMapping("/{key}")
     public List<Map<String, Object>> upload(@PathVariable String key, @RequestParam("file") MultipartFile file) throws IOException {

@@ -71,6 +71,8 @@ public class Project {
      * youtube-short (a ~30-second narrated stick-figure explainer for YouTube Shorts); null = older project.
      */
     public String kind;
+    /** Structure video ("how it works inside"): id of the object template its 3D shots come from; null otherwise. */
+    public String teardown;
     /** Spoken length a YouTube Short aims at; YouTube counts a vertical video up to 3 minutes as a Short. */
     public static final int SHORT_TARGET_SECONDS = 30;
     public static final int SHORT_MAX_SECONDS = 180;
@@ -124,7 +126,7 @@ public class Project {
             case "tiktok-slides" -> { slides = true; scriptMode = true; slideRatio = "3:4"; }
             case "tiktok-video" -> { slides = false; scriptMode = false; }
             // Short: words where the picture is calm (YouTube's buttons and title cover the bottom), quick cuts.
-            case "youtube-short" -> { slides = false; scriptMode = false; niche = "explainer"; crossfade = false; }
+            case "youtube-short" -> { slides = false; scriptMode = false; niche = "explainer"; textStyle = "bold"; crossfade = false; }
             default -> { slides = false; scriptMode = false; niche = "explainer"; textStyle = "bottom"; crossfade = true; }
         }
     }
@@ -171,16 +173,22 @@ public class Project {
     public boolean voiceScript = true;
     /**
      * How the words appear on a video: "calm" = the scene's whole narration in the picture's calmest area;
-     * "bottom" = subtitles, one short phrase at a time at the bottom centre, timed with the voice.
+     * "bottom" = subtitles, one short phrase at a time at the bottom centre, timed with the voice;
+     * "bold" = like calm, but big bold white words with a thick outline and no shade, key words in yellow (Shorts).
      */
     public String textStyle = "calm";
-    public static final java.util.Set<String> TEXT_STYLES = java.util.Set.of("calm", "bottom");
+    public static final java.util.Set<String> TEXT_STYLES = java.util.Set.of("calm", "bottom", "bold");
     /** true = scenes melt into each other (crossfade) instead of cutting; the voice is not shifted. */
     public boolean crossfade = false;
 
     /** true when the words are drawn as bottom subtitles. */
     public boolean bottomSubtitles() {
         return "bottom".equals(textStyle);
+    }
+
+    /** true when the words are drawn big and bold with key words highlighted (Shorts). */
+    public boolean boldText() {
+        return "bold".equals(textStyle);
     }
     /** Background music (no vocals) file inside assets/, looped under the whole video; null = none. */
     public String musicFile;

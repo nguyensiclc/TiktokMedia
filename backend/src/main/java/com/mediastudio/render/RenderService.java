@@ -367,6 +367,9 @@ public class RenderService {
         int sfxScenes = 0;
         // Seconds of each effect file (a cue with no length plays the file once, at most SfxCue.DEFAULT_MAX).
         Map<String, Double> sfxFileSecs = new java.util.HashMap<>();
+        if (sfxVol > 0) sfxLibrary.ensureBuiltins(ffmpeg);
+        // Animal, weather and place sounds cued late in a scene run on into the next one (not with crossfades).
+        List<SfxCarry> carry = new ArrayList<>();
 
         // Crossfade: every scene but the last gets a short extra tail that the next scene melts over; the voice
         // track is joined separately, so it keeps its exact timing.
@@ -402,6 +405,16 @@ public class RenderService {
             List<SfxPart> sfxParts = new ArrayList<>();
             StringBuilder sfxFp = new StringBuilder();
             List<SfxCue> cues = new ArrayList<>();
+            List<SfxCarry> nextCarry = new ArrayList<>();
+            for (SfxCarry c : carry) {
+                double l = Math.min(c.remaining(), dur);
+                boolean more = c.remaining() > dur + 0.3 && !lastScene;
+                sfx.add(c.file());
+                sfxParts.add(new SfxPart(0, c.volume(), 0, l, c.offset(), false, !more));
+                sfxFp.append(c.key()).append(':').append(fp(c.file()))
+                        .append(String.format(Locale.ROOT, "@0+%.3f~%.3f%s,", l, c.offset(), more ? ">" : ""));
+                if (more) nextCarry.add(new SfxCarry(c.key(), c.file(), c.volume(), c.offset() + l, c.remaining() - l));
+            }
             if (sfxVol > 0) {
                 for (SfxCue c : SfxLibrary.cleanCues(s.sfx)) {
                     if (sfxLibrary.file(c.key) == null) sfxMissing.add(c.key);
@@ -416,7 +429,7 @@ public class RenderService {
                 Path f = sfxLibrary.file(c.key);
                 double at = c.at == null || s.silent() ? 0 : win[0] + SfxCue.start(s.narration, c.at, spoken);
                 double start = Math.min(at, Math.max(0, dur - SfxCue.MIN_LENGTH));
-                double len = c.length != null ? c.length : Math.min(SfxCue.DEFAULT_MAX, sfxFileSecs.computeIfAbsent(c.key, k -> {
+                double len = c.length != null ? c.length : Math.min(SfxLibrary.ambient(c.key) ? SfxCue.MAX_LENGTH : SfxCue.DEFAULT_MAX, sfxFileSecs.computeIfAbsent(c.key, k -> {
                     try {
                         Double d = ffmpeg.probeDuration(f);
                         return d == null || d <= 0 ? SfxCue.DEFAULT_MAX : d;
@@ -424,16 +437,22 @@ public class RenderService {
                         return SfxCue.DEFAULT_MAX;
                     }
                 }));
+                double full = Math.max(0.5, len);
                 len = Math.max(0.5, Math.min(len, dur - start));
+                double vol = each;
+                boolean runOn = SfxLibrary.ambient(c.key) && xf == 0 && !lastScene && full > len + 0.3;
                 sfx.add(f);
-                sfxParts.add(new SfxPart(0, each, start, len));
-                sfxFp.append(c.key).append(':').append(fp(f)).append(String.format(Locale.ROOT, "@%.3f+%.3f,", start, len));
+                sfxParts.add(new SfxPart(0, vol, start, len, 0, true, !runOn));
+                sfxFp.append(c.key).append(':').append(fp(f))
+                        .append(String.format(Locale.ROOT, "@%.3f+%.3f%s,", start, len, runOn ? ">" : ""));
+                if (runOn) nextCarry.add(new SfxCarry(c.key, f, vol, len, full - len));
             }
+            carry = nextCarry;
             if (!sfx.isEmpty()) sfxScenes++;
             String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + SubtitleCard.VERSION + "|" + w + "x" + h
                     + "|kb=" + p.kenBurns + "|script=" + p.scriptMode + "|ts=" + p.textStyle
                     + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
-                    + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text
+                    + "|media=" + fp(media) + (s.holdsLastFrame() ? "|hold" : "") + "|audio=" + fp(audio) + "|text=" + text
                     + (paused ? String.format(Locale.ROOT, "|win=%.3f,%.3f", win[0], win[1]) : "")
                     + (sfx.isEmpty() ? "" : "|sfx3=" + sfxFp + String.format(Locale.ROOT, "%.3f", each)));
             Path cached = cache.resolve("seg-" + key + ".mp4");
@@ -506,6 +525,13 @@ public class RenderService {
                 a.addAll(bounded);
                 a.addAll(List.of("-f", "lavfi", "-i", "color=c=black:s=" + w + "x" + h + ":r=" + FPS));
                 vf = "setsar=1,format=yuv420p";
+            } else if (isVideo && s.holdsLastFrame()) {
+                // A 3D shot or patent zoom ends on its result (the lock open, the drawing close up): keep that frame
+                // when the voice runs longer instead of jumping back to the start.
+                a.addAll(List.of("-i", media.toString()));
+                vf = scaleFit + ",setsar=1,fps=" + FPS
+                        + String.format(Locale.ROOT, ",tpad=stop_mode=clone:stop_duration=%.3f", vdur + 1)
+                        + ",format=yuv420p";
             } else if (isVideo) {
                 a.addAll(bounded);
                 a.addAll(List.of("-stream_loop", "-1", "-i", media.toString()));
@@ -556,9 +582,11 @@ public class RenderService {
                 List<SfxPart> parts = new ArrayList<>();
                 for (int k = 0; k < sfx.size(); k++) {
                     a.addAll(bounded);
-                    a.addAll(List.of("-stream_loop", "-1", "-i", sfx.get(k).toString()));
+                    // Rain or wind may loop; an animal call plays once (a repeated moo sounds fake), then silence.
+                    if (SfxLibrary.loops(SfxLibrary.keyOf(sfx.get(k)))) a.addAll(List.of("-stream_loop", "-1"));
+                    a.addAll(List.of("-i", sfx.get(k).toString()));
                     SfxPart sp = sfxParts.get(k);
-                    parts.add(new SfxPart(nextInput++, sp.volume(), sp.start(), sp.length()));
+                    parts.add(new SfxPart(nextInput++, sp.volume(), sp.start(), sp.length(), sp.offset(), sp.fadeIn(), sp.fadeOut()));
                 }
                 agraph = sfxGraph(parts, audio != null ? win[0] : 0);
             }
@@ -664,7 +692,19 @@ public class RenderService {
     private static final int XFADE_BATCH = 24;
 
     /** One effect input of a scene: its loudness, the second of the scene it starts at, and how long it plays. */
-    record SfxPart(int input, double volume, double start, double length) {}
+    /**
+     * One effect in a scene: from {@code offset} seconds into the file, played {@code length} seconds starting
+     * {@code start} seconds into the scene. A sound that runs on into the next scene has no fade out here and no
+     * fade in there, so it sounds continuous.
+     */
+    record SfxPart(int input, double volume, double start, double length, double offset, boolean fadeIn, boolean fadeOut) {
+        SfxPart(int input, double volume, double start, double length) {
+            this(input, volume, start, length, 0, true, true);
+        }
+    }
+
+    /** The rest of an animal / weather / place sound, carried into the next scene. */
+    private record SfxCarry(String key, Path file, double volume, double offset, double remaining) {}
 
     /**
      * Audio graph of a scene with sound effects: input 1 is the voice (or silence); each effect input (looped, so a
@@ -683,8 +723,11 @@ public class RenderService {
             SfxPart sp = parts.get(k);
             double len = sp.length(), fin = Math.min(0.15, len / 6), fout = Math.min(0.8, len / 3);
             long ms = Math.round(sp.start() * 1000);
-            g.append(String.format(Locale.ROOT, "[%d:a]%s,atrim=0:%.3f,asetpts=PTS-STARTPTS,volume=%.3f,afade=t=in:st=0:d=%.2f,afade=t=out:st=%.3f:d=%.2f",
-                    sp.input(), fmt, len, sp.volume(), fin, len - fout, fout));
+            String trim = sp.offset() > 0 ? String.format(Locale.ROOT, "atrim=%.3f:%.3f", sp.offset(), sp.offset() + len)
+                    : String.format(Locale.ROOT, "atrim=0:%.3f", len);
+            g.append(String.format(Locale.ROOT, "[%d:a]%s,%s,asetpts=PTS-STARTPTS,volume=%.3f", sp.input(), fmt, trim, sp.volume()));
+            if (sp.fadeIn()) g.append(String.format(Locale.ROOT, ",afade=t=in:st=0:d=%.2f", fin));
+            if (sp.fadeOut()) g.append(String.format(Locale.ROOT, ",afade=t=out:st=%.3f:d=%.2f", len - fout, fout));
             if (ms > 0) g.append(",adelay=").append(ms).append(":all=1");
             g.append(",apad[x").append(k).append("];");
         }
@@ -864,7 +907,9 @@ public class RenderService {
         Path media = s.mediaFile == null ? null : assets.resolve(s.mediaFile);
         if (media != null && !Files.exists(media)) media = null;
         int w = p.width(), h = p.height();
-        String key = sha("ov|" + ScriptOverlay.VERSION + "|" + w + "x" + h + "|" + text + "|" + fp(media));
+        boolean bold = p.boldText();
+        String key = sha("ov|" + ScriptOverlay.VERSION + "|" + w + "x" + h + "|" + text + "|" + fp(media)
+                + (bold ? "|bold|" + s.emphasis : ""));
         Path png = cache.resolve("ov-" + key + ".png");
         if (Files.exists(png)) return png;
         BufferedImage thumb = null;
@@ -877,7 +922,8 @@ public class RenderService {
                     "-update", "1", "-y", small.toString()), cache);
             thumb = ImageIO.read(small.toFile());
         }
-        ScriptOverlay.render(text, w, h, thumb, png);
+        if (bold) ScriptOverlay.renderBold(text, s.emphasis, w, h, thumb, png);
+        else ScriptOverlay.render(text, w, h, thumb, png);
         Files.deleteIfExists(small);
         return png;
     }
