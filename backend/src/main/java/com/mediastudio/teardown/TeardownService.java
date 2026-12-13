@@ -40,6 +40,12 @@ public class TeardownService {
     static final double PATENT_SECONDS = 10;
     /** First zoom of a patent clip: slightly in, so the dark edges of the old scan never show. */
     static final double PATENT_START_ZOOM = 1.12;
+    /** Raise when the patent clips change look, so cached ones are made again. */
+    static final int PATENT_VERSION = 2;
+    /** A figure sits on the 3D scenes' navy, so the captions under it stay readable; a whole page on paper colour. */
+    static final String FIGURE_CANVAS = "0x353f53", PAGE_CANVAS = "0xfbf8f0";
+    /** Where the focus point sits on screen, from the top: the bottom third is kept for captions. */
+    static final double PATENT_FOCUS_Y = 0.36;
 
     private final TeardownLibrary library;
     private final ProjectService projects;
@@ -194,19 +200,22 @@ public class TeardownService {
 
     /** The clip of one source, made when missing. */
     Path clip(TeardownTemplate t, String source, Path cache, JobContext ctx) throws Exception {
-        Path out = cache.resolve(source + ".mp4");
+        boolean patent = TeardownTemplate.PATENT_PAGE.equals(source) || TeardownTemplate.PATENT_FIGURE.equals(source);
+        // patent clips are made by ffmpeg, not by the model: their look has its own version
+        Path out = cache.resolve(source + (patent ? "-v" + PATENT_VERSION : "") + ".mp4");
         if (Files.exists(out) && Files.size(out) > 0) {
             ctx.log("  " + source + ": dùng lại cảnh đã quay");
             return out;
         }
         Path tmp = cache.resolve(source + ".part.mp4");
-        if (TeardownTemplate.PATENT_PAGE.equals(source) || TeardownTemplate.PATENT_FIGURE.equals(source)) {
+        if (patent) {
             ctx.log("  " + source + ": làm cảnh zoom bản vẽ sáng chế " + t.patent.number);
             Path page = cache.resolve(t.patent.file);
             if (!Files.exists(page)) Files.write(page, library.file(t.id, t.patent.file));
             BufferedImage img = ImageIO.read(new ByteArrayInputStream(Files.readAllBytes(page)));
             if (img == null) throw new IOException("Không đọc được ảnh bản vẽ " + t.patent.file);
-            List<String> args = new ArrayList<>(List.of("-y", "-f", "lavfi", "-i", "color=c=0xfbf8f0:s=1080x1920:r=" + FPS,
+            List<String> args = new ArrayList<>(List.of("-y", "-f", "lavfi", "-i", "color=c=" + (TeardownTemplate.PATENT_FIGURE.equals(source) ? FIGURE_CANVAS : PAGE_CANVAS)
+                            + ":s=1080x1920:r=" + FPS,
                     "-i", page.toString(), "-filter_complex",
                     patentFilter(TeardownTemplate.PATENT_FIGURE.equals(source) ? t.patent.figure : null,
                             TeardownTemplate.PATENT_FIGURE.equals(source) ? t.patent.figure : t.patent.page,
@@ -265,9 +274,9 @@ public class TeardownService {
         int frames = (int) (PATENT_SECONDS * FPS);
         f.append("[0][p]overlay=0:(H-h)/2,scale=2160:3840,")
                 .append(String.format(Locale.ROOT,
-                        "zoompan=z='%.2f+%.3f*on/%d':x='max(0,min(iw-iw/zoom,%.0f-iw/zoom/2))':y='max(0,min(ih-ih/zoom,%.0f-ih/zoom/2))'"
+                        "zoompan=z='%.2f+%.3f*on/%d':x='max(0,min(iw-iw/zoom,%.0f-iw/zoom/2))':y='max(0,min(ih-ih/zoom,%.0f-ih/zoom*%.2f))'"
                                 + ":d=1:s=1080x1920:fps=%d", PATENT_START_ZOOM,
-                        Math.max(0, focus.zoom - PATENT_START_ZOOM), frames, cx, cy, FPS));
+                        Math.max(0, focus.zoom - PATENT_START_ZOOM), frames, cx, cy, PATENT_FOCUS_Y, FPS));
         return f.toString();
     }
 

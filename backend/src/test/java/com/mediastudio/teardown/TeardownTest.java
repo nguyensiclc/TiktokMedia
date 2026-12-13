@@ -17,8 +17,10 @@ class TeardownTest {
     void everyTemplateIsComplete() throws Exception {
         List<TeardownTemplate> all = library.list();
         assertTrue(all.stream().anyMatch(t -> t.id.equals("yale-lock")));
+        assertTrue(all.stream().anyMatch(t -> t.id.equals("mousetrap")));
         for (TeardownTemplate t : all) {
-            assertTrue(library.file(t.id, "model.py").length > 0, t.id + " model.py");
+            String model = new String(library.file(t.id, "model.py"), java.nio.charset.StandardCharsets.UTF_8);
+            assertFalse(model.isBlank(), t.id + " model.py");
             assertFalse(t.facts.isEmpty(), t.id + " facts");
             assertFalse(t.shots.isEmpty(), t.id + " shots");
             assertNotNull(t.name.get("vi"), t.id);
@@ -27,6 +29,9 @@ class TeardownTest {
                 assertTrue(s.seconds > 0, t.id + "/" + s.id);
                 assertFalse(s.shows == null || s.shows.isBlank(), t.id + "/" + s.id);
                 if (s.from != null) assertNotNull(t.shot(s.from), t.id + "/" + s.id + " from " + s.from);
+                // a shot Blender renders must be one the model script knows
+                else assertTrue(model.contains("SHOT == \"" + s.id + "\"") || model.contains("\"" + s.id + "\""),
+                        t.id + "/" + s.id + " is not in model.py");
             }
             if (t.patent != null && t.patent.file != null) {
                 assertTrue(library.file(t.id, t.patent.file).length > 1000, t.id + " patent image");
@@ -88,8 +93,9 @@ class TeardownTest {
         assertTrue(page.contains("zoompan=z='1.12+0.380*on/300'"), page);
         String fig = TeardownService.patentFilter(t.patent.figure, t.patent.figure, 2320, 3408);
         assertTrue(fig.startsWith("[1]crop=640:480:850:935,transpose=1,scale=1080:-2[p];"), fig);
-        // the figure (480 wide after turning, 1440 tall at 1080) is centred: focus y = 2 * (240 + 0.354 * 1440)
-        assertTrue(fig.contains("1500-ih/zoom/2"), fig);
+        // the figure (480 wide after turning, 1440 tall at 1080) is centred: focus y = 2 * (240 + 0.354 * 1440),
+        // shown 36% down the screen
+        assertTrue(fig.contains("1500-ih/zoom*0.36"), fig);
     }
 
     @Test
