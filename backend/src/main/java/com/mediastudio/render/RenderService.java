@@ -452,7 +452,7 @@ public class RenderService {
             String key = sha("seg|" + SEG_VERSION + "|" + ScriptOverlay.VERSION + "|" + SubtitleCard.VERSION + "|" + w + "x" + h
                     + "|kb=" + p.kenBurns + "|script=" + p.scriptMode + "|ts=" + p.textStyle
                     + "|dur=" + String.format(Locale.ROOT, "%.3f", dur) + "|vdur=" + String.format(Locale.ROOT, "%.3f", vdur)
-                    + "|media=" + fp(media) + (s.holdsLastFrame() ? "|hold" : "") + "|audio=" + fp(audio) + "|text=" + text
+                    + "|media=" + fp(media) + "|audio=" + fp(audio) + "|text=" + text
                     + (paused ? String.format(Locale.ROOT, "|win=%.3f,%.3f", win[0], win[1]) : "")
                     + (sfx.isEmpty() ? "" : "|sfx3=" + sfxFp + String.format(Locale.ROOT, "%.3f", each)));
             Path cached = cache.resolve("seg-" + key + ".mp4");
@@ -525,13 +525,6 @@ public class RenderService {
                 a.addAll(bounded);
                 a.addAll(List.of("-f", "lavfi", "-i", "color=c=black:s=" + w + "x" + h + ":r=" + FPS));
                 vf = "setsar=1,format=yuv420p";
-            } else if (isVideo && s.holdsLastFrame()) {
-                // A 3D shot or patent zoom ends on its result (the lock open, the drawing close up): keep that frame
-                // when the voice runs longer instead of jumping back to the start.
-                a.addAll(List.of("-i", media.toString()));
-                vf = scaleFit + ",setsar=1,fps=" + FPS
-                        + String.format(Locale.ROOT, ",tpad=stop_mode=clone:stop_duration=%.3f", vdur + 1)
-                        + ",format=yuv420p";
             } else if (isVideo) {
                 a.addAll(bounded);
                 a.addAll(List.of("-stream_loop", "-1", "-i", media.toString()));

@@ -30,9 +30,6 @@ export const api = {
   deleteProject: (id) => api.del(`/api/projects/${id}`),
 
   storyboard: (id, body) => api.post(`/api/projects/${id}/storyboard`, body),
-  teardownTemplates: () => api.get('/api/teardown/templates'),
-  teardownStoryboard: (id, template, scenes) => api.post(`/api/projects/${id}/teardown/storyboard`, { template, scenes }),
-  teardownMedia: (id) => api.post(`/api/projects/${id}/teardown/media`),
   flow: (id, sceneId, mediaType) => api.post(`/api/projects/${id}/scenes/${sceneId}/flow`, { mediaType }),
   flowAll: (id, mediaType = 'image', onlyMissing = true) => api.post(`/api/projects/${id}/flow-all`, { mediaType, onlyMissing }),
   canva: (id, sceneId) => api.post(`/api/projects/${id}/scenes/${sceneId}/canva`),

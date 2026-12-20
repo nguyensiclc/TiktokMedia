@@ -13,7 +13,6 @@ import SourceImages from '../components/SourceImages.vue'
 import ProjectSound from '../components/ProjectSound.vue'
 import ProjectVoice from '../components/ProjectVoice.vue'
 import SlidesPanel from '../components/SlidesPanel.vue'
-import TeardownPanel from '../components/TeardownPanel.vue'
 
 const props = defineProps({ id: String })
 const router = useRouter()
@@ -420,10 +419,6 @@ onBeforeUnmount(() => {
             <button class="primary" :disabled="!sb.topic" @click="run(() => api.storyboard(id, sb))"><Icon name="sparkles" /> Tạo kịch bản</button>
           </div>
         </div>
-
-        <TeardownPanel v-if="!project.slides" v-show="tab === 'kichban'" :project="project"
-                       :busy="running.some((j) => j.type === 'teardown' || j.type === 'storyboard')"
-                       @run="(f) => run(f)" @error="(m) => (error = m)" />
 
         <details v-show="tab === 'kichban'" class="panel adv" :open="!!project.styleBible">
           <summary>Quy tắc hình ảnh · giữ nhân vật và phong cách giống nhau</summary>
