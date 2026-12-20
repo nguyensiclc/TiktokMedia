@@ -17,18 +17,8 @@ public class Scene {
     public String refPhotoSource;
     /** File name inside assets/ (image or video). */
     public String mediaFile;
-    /** Where the media came from: flow, canva, upload, teardown. */
+    /** Where the media came from: flow, canva, upload. */
     public String mediaSource;
-    /**
-     * Structure video: where this scene's picture comes from — a 3D shot id of the project's template, "patent-page",
-     * "patent-figure" or "flow" (drawn with Google Flow); null in other videos.
-     */
-    public String teardownShot;
-
-    /** A 3D / patent clip of a structure video: it holds its last frame instead of looping when the voice runs longer. */
-    public boolean holdsLastFrame() {
-        return teardownShot != null && !"flow".equals(teardownShot);
-    }
     /**
      * Sound effects of this scene (at most 2): each plays a few seconds from a word of the narration, e.g.
      * [{"key": "shout_charge", "at": "xông thẳng vào", "length": 3}]. Old plain keys read as cues at the start.

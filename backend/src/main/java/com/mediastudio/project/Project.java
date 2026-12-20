@@ -71,8 +71,6 @@ public class Project {
      * youtube-short (a ~30-second narrated stick-figure explainer for YouTube Shorts); null = older project.
      */
     public String kind;
-    /** Structure video ("how it works inside"): id of the object template its 3D shots come from; null otherwise. */
-    public String teardown;
     /** Spoken length a YouTube Short aims at; YouTube counts a vertical video up to 3 minutes as a Short. */
     public static final int SHORT_TARGET_SECONDS = 30;
     public static final int SHORT_MAX_SECONDS = 180;
