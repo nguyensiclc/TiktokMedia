@@ -17,10 +17,11 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.net.ConnectException;
 import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.net.http.HttpTimeoutException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.SocketTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -38,10 +39,37 @@ public class FlowApiService {
     private final JobService jobs;
     private final SettingsService settings;
     private final ObjectMapper json = new ObjectMapper();
-    // HTTP/1.1 only: the default client asks to upgrade plain http to HTTP/2 (h2c), which uvicorn/FastAPI rejects on
-    // a POST with a body ("400 Invalid HTTP request received").
-    private final HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
-            .connectTimeout(Duration.ofSeconds(10)).build();
+    /** HTTP answer: status code and raw body. */
+    private record Resp(int statusCode, byte[] bytes) {
+        String body() { return new String(bytes, StandardCharsets.UTF_8); }
+    }
+
+    /**
+     * One blocking HTTP/1.1 call (java.net.HttpURLConnection, a fresh connection each time). The JDK HttpClient used
+     * before could sit forever on a response the service had already sent (selector never woke the waiting job:
+     * "đứng" for ~28 min or never), and a blocking socket with a read timeout cannot.
+     * HTTP/1.1 also avoids the h2c upgrade that uvicorn/FastAPI rejects on a POST with a body.
+     */
+    private Resp call(String method, String url, String jsonBody, Duration timeout) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) URI.create(url).toURL().openConnection();
+        try {
+            c.setConnectTimeout(10_000);
+            c.setReadTimeout((int) Math.min(Integer.MAX_VALUE, timeout.toMillis()));
+            c.setRequestMethod(method);
+            c.setRequestProperty("Connection", "close");
+            if (jsonBody != null) {
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream o = c.getOutputStream()) { o.write(jsonBody.getBytes(StandardCharsets.UTF_8)); }
+            }
+            int code = c.getResponseCode();
+            try (InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream()) {
+                return new Resp(code, in == null ? new byte[0] : in.readAllBytes());
+            }
+        } finally {
+            c.disconnect();
+        }
+    }
 
     public FlowApiService(ProjectService projects, JobService jobs, SettingsService settings) {
         this.projects = projects;
@@ -74,8 +102,7 @@ public class FlowApiService {
     /** GET /api/v1/health. Returns null when healthy, else a short reason. */
     public String health() {
         try {
-            HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/health"))
-                    .timeout(Duration.ofSeconds(10)).GET().build(), HttpResponse.BodyHandlers.ofString());
+            Resp r = call("GET", base() + "/api/v1/health", null, Duration.ofSeconds(10));
             if (r.statusCode() == 404) {
                 return "không thấy service tạo ảnh ở " + base() + " (HTTP 404) — kiểm tra địa chỉ/cổng trong Cài đặt";
             }
@@ -128,15 +155,12 @@ public class FlowApiService {
         }
         if (app != null) body.put("app_name", app);
         if (aspect != null && List.of("16:9", "4:3", "1:1", "3:4", "9:16").contains(aspect)) body.put("aspect_ratio", aspect);
-        HttpResponse<String> r;
+        Resp r;
         try {
-            r = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/generate"))
-                    .timeout(timeout(prompts.size())).header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body))).build(),
-                    HttpResponse.BodyHandlers.ofString());
+            r = call("POST", base() + "/api/v1/generate", json.writeValueAsString(body), timeout(prompts.size()));
         } catch (ConnectException e) {
             throw new IOException("không kết nối được " + base() + " (service tạo ảnh chưa chạy?)");
-        } catch (HttpTimeoutException e) {
+        } catch (SocketTimeoutException e) {
             throw new IOException("service không trả lời sau " + timeout(prompts.size()).toSeconds() + "s");
         }
         if (r.statusCode() / 100 != 2) {
@@ -169,9 +193,8 @@ public class FlowApiService {
             }
             String url = n.path("image_url").asText("");
             if (!url.isBlank()) {
-                HttpResponse<byte[]> r = http.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).GET().build(),
-                        HttpResponse.BodyHandlers.ofByteArray());
-                if (r.statusCode() / 100 == 2) return new Result(prompt, r.body(), null);
+                Resp r = call("GET", url, null, Duration.ofSeconds(60));
+                if (r.statusCode() / 100 == 2) return new Result(prompt, r.bytes(), null);
                 return new Result(prompt, null, "tải image_url lỗi HTTP " + r.statusCode());
             }
         } catch (Exception e) {
@@ -356,9 +379,7 @@ public class FlowApiService {
                 .allMatch(s -> s.mediaFile != null && Files.exists(projects.dir(projectId).resolve("assets").resolve(s.mediaFile)));
         if (!complete) return;
         try {
-            HttpResponse<String> r = http.send(HttpRequest.newBuilder(URI.create(base() + "/api/v1/projects/"
-                            + appName(projectId) + "?remote=true")).timeout(Duration.ofMinutes(3)).DELETE().build(),
-                    HttpResponse.BodyHandlers.ofString());
+            Resp r = call("DELETE", base() + "/api/v1/projects/" + appName(projectId) + "?remote=true", null, Duration.ofMinutes(3));
             JsonNode n = r.statusCode() / 100 == 2 ? json.readTree(r.body()) : null;
             if (n != null && n.path("remote_deleted").asBoolean(false)) ctx.log("🗑 Đã xoá project trên Flow (đã lấy đủ hình về máy)");
             else if (n != null && !n.path("had_project").asBoolean(true)) { /* nothing on Flow for this project */ }
